@@ -134,14 +134,22 @@ main{flex:1;display:flex;flex-direction:column}
 .mini .gl{font:600 19px var(--ui);text-anchor:middle;fill:var(--ink)}
 .mini .br{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round}
 .staff{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px}
-.staff .sl{stroke:var(--ink);stroke-width:1.3}
-.staff .bl{stroke:var(--ink);stroke-width:1.5}
-.staff .clef{font-family:'Noto Music',serif;fill:var(--ink)}
+.staff .sl,.clefs .sl{stroke:var(--ink);stroke-width:1.3}
+.staff .bl,.clefs .bl{stroke:var(--ink);stroke-width:1.5}
+.staff .clef,.clefs .clef{font-family:'Noto Music',serif;fill:var(--ink)}
 .staff .rest{fill:var(--ink)}
 .nt{color:var(--ink)}
 .nt.done{color:var(--ok)}.nt.cur{color:var(--tan)}.nt.hi{color:var(--hi)}.nt.dim{opacity:.2}
 .nt .fng{font:600 15px var(--ui);fill:currentColor;text-anchor:middle}
 .hands{width:min(100%,500px)}
+.kbh .nl{font:600 15px var(--ui);text-anchor:middle;fill:var(--soft)}
+.kbh .mc{fill:var(--tan);font-weight:700}
+.kbh .hl{font:600 15px var(--ui);fill:var(--soft);text-anchor:middle}
+.kbh .fb2 circle{fill:#11143a}.kbh .fb2 text{font:700 15px var(--ui);fill:#fff;text-anchor:middle}
+.kbh .fb2.glow circle{fill:#ff6b2c}
+.kbh .ring{fill:none;stroke:#ff6b2c;stroke-width:3;transform-box:fill-box;transform-origin:center;animation:pulse 1.2s ease-out infinite}
+.kbh .dimh{opacity:.35}
+.clefs .lab{font:700 17px var(--ui)}.clefs .sub{font:500 14px var(--ui);fill:var(--soft)}
 .hands .hl{font:600 17px var(--ui);fill:var(--soft);text-anchor:middle}
 .fg{cursor:pointer}
 .fg .fl{stroke:#f1c896}
@@ -378,7 +386,8 @@ const P=s=>12*(+s.slice(-1)+1)+({C:0,D:2,E:4,F:5,G:7,A:9,H:11})[s[0]];
 const ICON={
 back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
 next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
-mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>',
+hand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V5a1.5 1.5 0 013 0v6M11 10.5V3.8a1.5 1.5 0 013 0v6.7M14 10.5V5.2a1.5 1.5 0 013 0V14c0 4.2-2.7 7-6.3 7-2.4 0-3.9-1.1-5.3-3.2L3.6 14.6a1.6 1.6 0 012.6-1.8L8 15"/></svg>',
+notes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="16" r="3" fill="currentColor"/></svg>',
 ear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>',
 up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
 down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
@@ -614,8 +623,68 @@ function hiLo(){
   return s;
 }
 const RHF={1:60,2:62,3:64,4:65,5:67},LHF={5:48,4:50,3:52,2:53,1:55};
-const fingers=five=>mini({n:5,lab:five?{0:'1',2:'2',4:'3',5:'4',7:'5'}:{0:'1',2:'2',4:'3'},aria:'Höger hand: tummen på C och fingrarna i ordning'});
-const fingersL=()=>mini({n:5,lab:{0:'5',2:'4',4:'3',5:'2',7:'1'},aria:'Vänster hand: lillfingret på C och tummen på G'});
+const fingers=five=>kbHand({hands:[{h:'R',pos:RHF,only:five?null:[1,2,3]}]});
+const fingersL=()=>kbHand({hands:[{h:'L',pos:LHF}]});
+
+/* handen på tangenterna, sedd ovanifrån: fingertopparna på tangenterna, handflatan framför.
+   hands:[{h:'R'|'L',pos:{1..5:midi},only:[fingrar med siffra]}], glow:[[h,f],…], dim:'R'|'L' */
+const nmC=m=>m===60?'mitt-C':m===48?'C:et under mitt-C':m===72?'C:et över mitt-C':PCN[pc(m)];
+function kbHand(o){
+  const H=o.hands,all=H.flatMap(x=>Object.values(x.pos)).concat(60);
+  let lo=fromDia(Math.min(...all.map(dia))-1),hi=fromDia(Math.max(...all.map(dia))+1);
+  const w=36,KH=150,n=dia(hi)-dia(lo)+1,W=n*w,X=m=>(dia(m)-dia(lo))*w+w/2;
+  const fingerOf={};H.forEach(x=>Object.entries(x.pos).forEach(([f,m])=>{if(!x.only||x.only.includes(+f))fingerOf[m]=1}));
+  let s=`<svg class="kbh" viewBox="-4 -48 ${W+8} 330" style="width:min(100%,${Math.round((W+8)*.95)}px,${((W+8)/330*30).toFixed(1)}vh)" role="img" aria-label="${o.aria||H.map(x=>`${x.h==='L'?'Vänster':'Höger'} hand: ${[1,2,3,4,5].map(f=>`finger ${f} på ${nmC(x.pos[f])}`).join(', ')}`).join('. ')}">`;
+  for(let i=0;i<n;i++){const m=fromDia(dia(lo)+i);s+=`<rect x="${i*w+1}" y="0" width="${w-2}" height="${KH}" rx="5" fill="${m===60?'#fff1c7':'#fdfcf9'}" stroke="#9a9a9a" stroke-width="1.5"/>`;
+    if(m===60)s+=`<text class="nl mc" x="${i*w+w/2}" y="-30">mitt-C</text>`;
+    if(fingerOf[m]||m===60)s+=`<text class="nl${m===60?' mc':''}" x="${i*w+w/2}" y="-10">${PCN[pc(m)]}</text>`}
+  for(let i=0;i<n-1;i++){const m=fromDia(dia(lo)+i);if([0,2,5,7,9].includes(pc(m)))s+=`<rect x="${(i+1)*w-11}" y="0" width="22" height="90" rx="3" fill="#18171b"/>`}
+  const TIP={1:124,2:104,3:98,4:104,5:114},KN={1:206,2:176,3:172,4:176,5:184},WD={1:24,2:22,3:22,4:21,5:19};
+  H.forEach(x=>{
+    const inw=x.h==='R'?1:-1,cx=f=>X(x.pos[f]);
+    const t1=cx(1)+inw*14,xs=[t1,cx(2),cx(3),cx(4),cx(5)],L=Math.min(...xs)-26,R=Math.max(...xs)+24;
+    const fl=f=>f===1?[cx(1)+inw*-2,TIP[1],t1+inw*6,KN[1]]:[cx(f),TIP[f],cx(f),KN[f]];
+    let g=`<g class="${o.dim===x.h?'dimh':''}">`;
+    g+=`<rect x="${(L+R)/2-44}" y="220" width="88" height="40" rx="14" fill="#c18d5a"/><rect x="${L}" y="160" width="${R-L}" height="84" rx="36" fill="#c18d5a"/>`;
+    [1,2,3,4,5].forEach(f=>{const[a,b,c,d]=fl(f);g+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#c18d5a" stroke-width="${WD[f]+4}" stroke-linecap="round"/>`});
+    g+=`<rect x="${(L+R)/2-42}" y="222" width="84" height="38" rx="13" fill="#f1c896"/><rect x="${L+2}" y="162" width="${R-L-4}" height="80" rx="34" fill="#f1c896"/>`;
+    [1,2,3,4,5].forEach(f=>{const[a,b,c,d]=fl(f);g+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#f1c896" stroke-width="${WD[f]}" stroke-linecap="round"/>`});
+    [1,2,3,4,5].forEach(f=>{if(x.only&&!x.only.includes(f))return;const[a,b]=fl(f),gl=(o.glow||[]).some(q=>q[0]===x.h&&q[1]===f);
+      g+=`<g class="fb2${gl?' glow':''}">${gl?`<circle class="ring" cx="${a}" cy="${b+6}" r="13"/>`:''}<circle cx="${a}" cy="${b+6}" r="13"/><text x="${a}" y="${b+11.5}">${f}</text></g>`});
+    g+=`<text class="hl" x="${(L+R)/2}" y="278">${x.h==='L'?'Vänster hand':'Höger hand'}</text></g>`;
+    s+=g;
+  });
+  return s+'</svg>';
+}
+/* vilka tangenter händerna ligger på i ett stycke (räknat från fingersättningen) */
+function handsOf(p){
+  const out=[];['L','R'].forEach(h=>{const ns=p.notes.filter(n=>n.h===h&&n.f).sort((a,b)=>a.t-b.t);if(!ns.length)return;
+    const a=ns[0],dir=h==='R'?1:-1,pos={};for(let k=1;k<=5;k++)pos[k]=fromDia(dia(a.m)+(k-(+a.f))*dir);out.push({h,pos,first:a})});
+  return out;
+}
+/* de två notsystemen och vilken del av pianot de hör till */
+function clefsMap(){
+  const g=13,x0=24,x1=300,yG=34,yF=yG+9.5*g,top=yG,bot=yF+4*g;
+  let s=`<svg class="clefs" viewBox="0 0 560 340" style="width:min(100%,600px,${(560/340*38).toFixed(1)}vh)" role="img" aria-label="Överst G-klaven för höger hand och ljusa toner, underst F-klaven för vänster hand och mörka toner. Mitt-C ligger mellan dem.">`;
+  s+=`<rect x="${x0-14}" y="${yG-16}" width="${536}" height="${4*g+32}" rx="14" fill="var(--tan)" opacity=".12"/><rect x="${x0-14}" y="${yF-16}" width="${536}" height="${4*g+32}" rx="14" fill="var(--co-t)" opacity=".12"/>`;
+  [yG,yF].forEach(y=>{for(let k=0;k<5;k++)s+=`<line class="sl" x1="${x0}" x2="${x1}" y1="${y+k*g}" y2="${y+k*g}"/>`});
+  s+=`<line class="bl" x1="${x0}" x2="${x0}" y1="${top}" y2="${bot}"/><line class="bl" x1="${x1}" x2="${x1}" y1="${top}" y2="${bot}"/>`;
+  s+=`<text class="clef" x="${x0+10}" y="${yG+3*g}" font-size="${g*4}">\u{1D11E}</text><text class="clef" x="${x0+10}" y="${yF+3.2*g}" font-size="${g*4}">\u{1D122}</text>`;
+  s+=`<text class="lab" x="320" y="${yG+20}" style="fill:var(--tan)">G-klav</text><text class="sub" x="320" y="${yG+42}">höger hand · ljusa toner</text>`;
+  s+=`<text class="lab" x="320" y="${yF+20}" style="fill:var(--co-t)">F-klav</text><text class="sub" x="320" y="${yF+42}">vänster hand · mörka toner</text>`;
+  const ky=278,kw=18,lo=36,nk=29;
+  for(let i=0;i<nk;i++){const m=fromDia(dia(lo)+i);s+=`<rect x="${20+i*kw}" y="${ky}" width="${kw-1.5}" height="52" rx="2.5" fill="${m===60?'#ffc21a':m<60?'#cfd9ff':'#ffd9c7'}" stroke="#8b8b8b" stroke-width="1"/>`}
+  for(let i=0;i<nk-1;i++){const m=fromDia(dia(lo)+i);if([0,2,5,7,9].includes(pc(m)))s+=`<rect x="${20+(i+1)*kw-5.5}" y="${ky}" width="10" height="31" rx="1.5" fill="#18171b"/>`}
+  const mx=20+(dia(60)-dia(lo))*kw+kw/2;
+  s+=`<text class="sub" x="${mx}" y="${ky-10}" text-anchor="middle" style="fill:var(--ink);font-weight:700">mitt-C</text>`;
+  s+=`<text class="sub" x="${(20+mx)/2}" y="${ky-10}" text-anchor="middle" style="fill:var(--co-t);font-weight:700">← vänster hand</text><text class="sub" x="${(mx+20+nk*kw)/2}" y="${ky-10}" text-anchor="middle" style="fill:var(--tan);font-weight:700">höger hand →</text>`;
+  return s+'</svg>';
+}
+function clefSvg(c){
+  const g=14;let s=`<svg class="staff" viewBox="0 0 200 100" style="width:260px" role="img" aria-label="En klav">`;
+  for(let k=0;k<5;k++)s+=`<line class="sl" x1="6" x2="194" y1="${22+k*g}" y2="${22+k*g}"/>`;
+  return s+(c==='G'?`<text class="clef" x="16" y="${22+3*g}" font-size="${g*4}">\u{1D11E}</text>`:`<text class="clef" x="16" y="${22+3.2*g}" font-size="${g*4}">\u{1D122}</text>`)+'</svg>';
+}
 
 /* händer sedda ovanifrån: vänster hand har tummen till höger */
 function hands(o={}){
@@ -721,11 +790,31 @@ function pieceRound(p,text){
   const r={text:text.replace('%',p.name),tol:1,hands:p.clef==='GF',listen:true,pcOnly:false,p};
   r.setHand=hm=>{r.hm=hm;const ns=p.notes.filter(n=>hm==='B'||n.h===hm);r.steps=[...new Set(ns.map(n=>n.t))].sort((a,b)=>a-b).map(t=>{const at=ns.filter(n=>n.t===t);return{t,ms:at.map(n=>n.m),ns:at}})};
   r.setHand('B');
-  r.vis=(pos,hiT)=>`<div class="ptitle">${p.name}</div>`+score(p,{cur:r.steps[pos]?r.steps[pos].t:1e9,hiT,hm:r.hm,aria:p.name});
+  r.vis=(pos,hiT)=>`<div class="ptitle">${p.name}</div>`+(r.showHand?kbHand({hands:handsOf(p),dim:r.hm==='R'?'L':r.hm==='L'?'R':null}):score(p,{cur:r.steps[pos]?r.steps[pos].t:1e9,hiT,hm:r.hm,aria:p.name}));
+  r.handBtn=true;
   r.listenFn=on=>playNotes(p.notes.filter(n=>r.hm==='B'||n.h===r.hm),{on});
   return r;
 }
-const pieceStation=(id,name,desc,text,pieces)=>({id,name,desc,count:pieces.length,make:i=>pieceRound(pieces[i],text)});
+/* innan varje stycke: lägg handen rätt och spela första tonen */
+const samePos=(a,b)=>JSON.stringify(handsOf(a).map(x=>[x.h,x.pos]))===JSON.stringify(handsOf(b).map(x=>[x.h,x.pos]));
+function placeRound(p,full,text){
+  const H=handsOf(p),then=()=>pieceRound(p,text),okText='Handen ligger rätt. Nu noterna!';
+  const vis=()=>`<div class="ptitle">${p.name} · så ligger ${H.length>1?'händerna':'handen'}</div>`+kbHand({hands:H,glow:H.map(x=>[x.h,+x.first.f])});
+  if(H.length===1){
+    const x=H[0],R=x.h==='R',f=x.first;
+    const where=R?`tummen (1) på ${nmC(x.pos[1])} och lillfingret (5) på ${nmC(x.pos[5])}`:`lillfingret (5) på ${nmC(x.pos[5])} och tummen (1) på ${nmC(x.pos[1])}`;
+    const t=full?`Lägg ${R?'höger':'vänster'} hand som på bilden: ${where}. Spela första tonen – ${nmC(f.m)} med finger ${f.f}.`
+               :`Handen ligger likadant. Första tonen är ${nmC(f.m)} med finger ${f.f}. Spela den!`;
+    return{text:t,vis,want:[f.m],showAfter:2,nocount:true,okText,then,
+      check:m=>eqN(m,f.m)||`Titta på bilden: finger ${f.f} ligger på ${nmC(f.m)}.`};
+  }
+  const L=H.find(x=>x.h==='L'),R=H.find(x=>x.h==='R');
+  const t=full?`Lägg händerna som på bilden: vänster lillfinger på ${nmC(L.pos[5])}, höger tumme på ${nmC(R.pos[1])}. Spela första tonen i vänster hand, sedan i höger.`
+             :`Händerna ligger likadant. Spela första tonen i vänster hand, sedan i höger.`;
+  return{text:t,vis,seq:[L.first.m,R.first.m],mode:S.input==='mic'?'pc':'midi',nocount:true,okText:'Händerna ligger rätt. Nu noterna!',then,
+    hint:'Titta på bilden och börja om med vänster hand.'};
+}
+const pieceStation=(id,name,desc,text,pieces)=>({id,name,desc,count:pieces.length,make:i=>placeRound(pieces[i],i===0||!samePos(pieces[i-1],pieces[i]),text)});
 
 /* ---------- stationer ---------- */
 const KLAV=[
@@ -899,7 +988,41 @@ const MITTC=[
   [64,'E sitter på nedersta linjen – ett hopp upp från mitt-C. Spela E!']]}),
  pieceStation('mspel','Läs och spela','Fyra små stycken för höger hand.','Läs och spela: %. Siffrorna är fingrarna.',RH_P)
 ];
+const CPOS=()=>[{h:'L',pos:LHF},{h:'R',pos:RHF}];
+const HV={id:'bhv',name:'Höger och vänster',desc:'G-klav och F-klav, höger och vänster hand – vad skiljer?',count:10,
+ make(i,ctx){
+  const ch=(a,ok)=>shuffle(a.map(x=>({label:x,ok:x===ok})));
+  if(i===0)return{text:'Pianonoter har två notsystem. Överst G-klaven för höger hand, underst F-klaven för vänster hand. Vilken hand läser oftast F-klaven?',
+    vis:clefsMap,choices:[{label:'Höger hand',ok:false},{label:'Vänster hand',ok:true}],hint:'Titta på färgerna: F-klaven hör ihop med den blå delen av pianot.',okText:'Ja! F-klaven är vänster hand och de mörka tonerna till vänster om mitt-C.',longOk:true};
+  if(i===1||i===2){
+    const c=i===1?(ctx.c=rnd(['G','F'])):ctx.c==='G'?'F':'G';
+    return{text:'Vilken klav är det här?',vis:()=>clefSvg(c),choices:[{label:'G-klav',ok:c==='G'},{label:'F-klav',ok:c==='F'}],
+      hint:'G-klaven är ett snirkligt G. F-klaven har två prickar.',
+      okText:c==='G'?'Ja! G-klavens slinga ringlar runt G-linjen. Den är för höger hand.':'Ja! F-klavens två prickar omringar F-linjen. Den är för vänster hand.',longOk:true};
+  }
+  if(i===3)return{text:'Här står mitt-C två gånger: under G-klaven och över F-klaven. Det är samma tangent! Spela mitt-C.',
+    vis:()=>score({clef:'GF',bars:false,notes:[{t:0,m:60,d:2,h:'R'},{t:2,m:60,d:2,h:'L'}]},{scale:1.4,aria:'Mitt-C i båda notsystemen'}),
+    check:m=>eqN(m,60)||'Mitt-C sitter till vänster om tvågruppen mitt på pianot.',want:[60],showAfter:2,okText:'Ja! Mitt-C står mellan klaverna och hör till båda.'};
+  if(i===4)return{text:'Båda noterna sitter på mittlinjen. Är det samma ton?',
+    vis:()=>score({clef:'GF',bars:false,notes:[{t:0,m:71,d:4,h:'R'},{t:0,m:50,d:4,h:'L'}]},{scale:1.4,aria:'En not på mittlinjen i båda notsystemen'}),
+    choices:[{label:'Ja, samma ton',ok:false},{label:'Nej, olika toner',ok:true}],hint:'Titta på klaverna. De bestämmer vad noten heter.',
+    okText:'Rätt! Klaven bestämmer vad noten heter. Mittlinjen är H i G-klaven men D i F-klaven.',longOk:true};
+  if(i===5)return{text:'Så ligger händerna i C-läge. I vilken hand sitter tummen till höger?',vis:()=>kbHand({hands:CPOS()}),
+    choices:[{label:'Höger hand',ok:false},{label:'Vänster hand',ok:true}],hint:'Titta var finger 1 sitter i varje hand.',
+    okText:'Ja! Händerna är spegelvända. Båda tummarna pekar in mot mitten av pianot.',longOk:true};
+  if(i===6)return{text:'Höger hand spelar C, D, E – uppåt. Vilka fingrar?',vis:()=>kbHand({hands:CPOS(),dim:'L'}),
+    choices:ch(['1 2 3','5 4 3'],'1 2 3'),hint:'Titta på bilden: vilka siffror står på C, D och E i höger hand?',okText:'Ja! I höger hand går siffrorna uppåt när tonerna går uppåt.'};
+  if(i===7)return{text:'Vänster hand spelar C, D, E – uppåt. Vilka fingrar?',vis:()=>kbHand({hands:CPOS(),dim:'R'}),
+    choices:ch(['1 2 3','5 4 3'],'5 4 3'),hint:'Titta på bilden: i vänster hand ligger lillfingret på C.',okText:'Ja! I vänster hand går siffrorna nedåt när tonerna går uppåt: 5, 4, 3.',longOk:true};
+  if(i===8)return{text:'Titta på fingersiffrorna. Var står vänster hands siffror?',
+    vis:()=>score(piece('',[{h:'R',s:'C4 D4 E4 D4 | C4:4',f:'1 2 3 2 1'},{h:'L',s:'C3 D3 E3 D3 | C3:4',f:'5 4 3 4 5'}]),{scale:1.1,aria:'Noter för två händer med fingersiffror'}),
+    choices:[{label:'Ovanför noterna',ok:false},{label:'Under noterna',ok:true}],hint:'Titta på det nedre notsystemet, F-klaven.',
+    okText:'Ja! Höger hands siffror står ovanför noterna och vänster hands under. Samma ton – men olika fingrar!',longOk:true};
+  return{text:'Lägg händerna som på bilden. Spela C med vänster lillfinger och sedan mitt-C med höger tumme.',vis:()=>kbHand({hands:CPOS(),glow:[['L',5],['R',1]]}),
+    seq:[48,60],mode:S.input==='mic'?'pc':'midi',hint:'Börja om: vänster lillfinger på C:et under mitt-C.',okText:'Snyggt! Nu vet du hur händerna och klaverna hör ihop.',longOk:true};
+ }};
 const BAS=[
+ HV,
  treble({id:'bf',name:'F-klaven',desc:'Basklaven och vänster hands fem toner.',sf:'F',pool:[48,50,52,53,55],intro:[
   [53,'Det här är F-klaven. Dess två prickar omringar fjärde linjen nerifrån. Där bor F! Spela F under mitt-C.'],
   [48,'Det här C:et sitter i andra mellanrummet. Där bor lillfingret i vänster hand. Spela det!'],
@@ -959,7 +1082,7 @@ const ISL=[
  {name:'Pulsön',soon:true},
  {name:'Notön',intro:'Notsystemet: uppåt och nedåt, linjer och mellanrum, steg och hopp.',st:NOT},
  {name:'Mitt-C-ön',intro:'G-klaven och höger hand. Läs noterna C till G och spela dina första stycken från noter.',st:MITTC},
- {name:'Basön',intro:'F-klaven och vänster hand. Samma fem toner, fast en oktav längre ner.',st:BAS},
+ {name:'Basön',intro:'Höger och vänster, G-klav och F-klav – vad skiljer? Sedan F-klaven och vänster hands fem toner, en oktav under höger hand.',st:BAS},
  {name:'Landmärkesön',intro:'Sex landmärken i båda klaverna. Alla andra noter hittar du med steg och hopp därifrån.',st:LAND},
  {name:'Två-händer-ön',intro:'Händerna turas om, spelar spegelvänt, parallellt och till sist melodi med bas. Öva alltid varje hand för sig först.',st:TVA},
  {name:'Svarta ön',soon:true}
@@ -1075,6 +1198,7 @@ function refreshVis(hiT){const r=st&&st.r;if(r&&r.vis)$('#vis').innerHTML=r.vis(
 function renderActs(){
   const r=st.r;let u='',c='';
   if(r.hands)u+=`<div class="seg" role="group" aria-label="Vilken hand">${[['R','Höger hand'],['L','Vänster hand'],['B','Båda händerna']].map(([k,t])=>`<button data-hm="${k}" aria-pressed="${r.hm===k}">${t}</button>`).join('')}</div>`;
+  if(r.handBtn)u+=`<button class="btn alt sm" data-act="hand">${r.showHand?ICON.notes+'Visa noterna':ICON.hand+'Visa handen'}</button>`;
   if(r.play)u+=`<button class="btn alt sm" data-act="again">${ICON.ear}Lyssna igen</button>`;
   if(r.listen&&!r.play)u+=`<button class="btn alt sm" data-act="listen">${ICON.ear}Lyssna</button>`;
   if(r.skip)u+=`<button class="btn alt sm" data-act="skip">Nästa${ICON.next}</button>`;
@@ -1092,6 +1216,7 @@ async function setRound(r){
 $('#acts').addEventListener('click',async e=>{
   const s=st;if(!s)return;const r=s.r,b=e.target.closest('button');if(!b)return;
   if(b.dataset.act==='skip'){hush();s.i++;return nextRound()}
+  if(b.dataset.act==='hand'){r.showHand=!r.showHand;refreshVis();renderActs();return}
   if(b.dataset.hm){r.setHand(b.dataset.hm);s.pos=0;s.got=[];s.sm=0;refreshVis();renderActs();fb(b.dataset.hm==='B'?'Nu båda händerna – långsamt!':'Öva '+(b.dataset.hm==='R'?'höger':'vänster')+' hand ensam först.');return}
   if(s.busy)return;
   if(b.dataset.act==='again'){s.busy=true;s.pos=0;seqProg();if(r.steps)refreshVis();await r.play();if(st===s&&s.r===r)s.busy=false;return}
@@ -1152,7 +1277,7 @@ async function miss(msg,replay){
 const PRAISE=['Rätt!','Snyggt!','Precis!','Ja, så är det!','Toppen!','Bra!'];
 async function success(){
   const s=st,r=s.r;s.busy=true;s.cel=true;
-  if(!r.extra&&s.miss<=(r.tol||0)){s.good++;s.ctx.ok++}
+  if(!r.extra&&!r.nocount&&s.miss<=(r.tol||0)){s.good++;s.ctx.ok++}
   if(r.stat&&s.miss===0){const o=S.nst[r.stat]||{ok:0,miss:0};o.ok++;S.nst[r.stat]=o;save()}
   const txt=r.extra?'Du läste noterna!':r.okText||(r.p&&s.miss<=r.tol?'Du spelade hela stycket!':r.p?'Du klarade hela stycket!':rnd(PRAISE));
   fb(txt,'ok');
