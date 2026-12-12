@@ -340,6 +340,7 @@ main{flex:1;display:flex;flex-direction:column}
       <span class="dbar"><i id="dLvl"></i><em></em></span>
       <p id="dNote" class="dn">–</p>
       <p class="dl">Senast registrerade: <span id="dHeard">–</span></p>
+      <div class="dsens"><span>Kräv rätt oktav<br><small class="dl">Stäng av bara om appen ofta säger fel oktav fast barnet spelar rätt.</small></span><button class="btn alt sm" id="octTog"></button></div>
       <div class="dsens"><span>Känslighet</span><div class="seg" id="sensSeg" role="group" aria-label="Känslighet"><button data-s="low">Låg</button><button data-s="mid">Normal</button><button data-s="high">Hög</button></div></div>
     </div>
     <div class="tog"><span><b>Uppläsning</b><br><small id="voiceInfo">Instruktionerna läses upp.</small></span><button class="btn alt" id="voiceTog"></button></div>
@@ -417,10 +418,14 @@ $('#setBtn').innerHTML=ICON.gear;
 
 /* ---------- sparat ---------- */
 const KEY='pianoresan.v1';
-const S={input:'screen',voice:true,stars:{},all:false,ready:false,nst:{},days:[],sens:'mid'};
-try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if(o&&typeof o==='object'){if(typeof o.voice==='boolean')S.voice=o.voice;if(o.stars&&typeof o.stars==='object')S.stars=o.stars;if(o.nst&&typeof o.nst==='object')S.nst=o.nst;if(Array.isArray(o.days))S.days=o.days.filter(x=>typeof x==='string');if(['low','mid','high'].includes(o.sens))S.sens=o.sens;S.all=!!o.all}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({voice:S.voice,stars:S.stars,all:S.all,nst:S.nst,days:S.days,sens:S.sens}))}catch(e){}};
-const eqN=(x,m)=>S.input==='mic'?pc(x)===pc(m):x===m;
+const S={input:'screen',voice:true,stars:{},all:false,ready:false,nst:{},days:[],sens:'mid',oct:true};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if(o&&typeof o==='object'){if(typeof o.voice==='boolean')S.voice=o.voice;if(o.stars&&typeof o.stars==='object')S.stars=o.stars;if(o.nst&&typeof o.nst==='object')S.nst=o.nst;if(Array.isArray(o.days))S.days=o.days.filter(x=>typeof x==='string');if(['low','mid','high'].includes(o.sens))S.sens=o.sens;if(typeof o.oct==='boolean')S.oct=o.oct;S.all=!!o.all}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({voice:S.voice,stars:S.stars,all:S.all,nst:S.nst,days:S.days,sens:S.sens,oct:S.oct}))}catch(e){}};
+/* oktaven räknas alltid – utom om en vuxen stängt av det för mikrofonen */
+const loose=()=>S.input==='mic'&&!S.oct;
+const eqN=(x,m)=>loose()?pc(x)===pc(m):x===m;
+const exactMode=()=>loose()?'pc':'midi';
+const octMsg=(x,m)=>`Rätt tonnamn – men ${x>m?'för högt':'för lågt'}. Leta ${x>m?'längre ner, åt vänster':'längre upp, åt höger'}!`;
 
 /* ---------- ljud ---------- */
 let ac=null,out=null,blockUntil=0;
@@ -508,7 +513,12 @@ function expected(){
   return null;
 }
 function pitchOf(M){const Z=SENS[S.sens]||SENS.mid,p=mpm(M.buf,M.sr,M.d,Z.clar);if(!p||p.f<40||p.f>2300)return null;p.m=Math.round(69+12*Math.log2(p.f/440));return p}
-function emit(M,m){M.cur=m;noteIn(m,'mic');M.heard.unshift(m);M.heard.length=Math.min(M.heard.length,6)}
+function emit(M,m){
+  /* samma ton igen alldeles nyss och svagare = eko/efterklang, inte ett nytt anslag */
+  const now=performance.now();
+  if(m===M.lastEm&&now-M.lastEmT<400&&(M.pk||0)<(M.emPk||0)*.7){M.ign++;M.cur=m;return}
+  M.lastEm=m;M.lastEmT=now;M.emPk=M.pk||0;
+  M.cur=m;noteIn(m,'mic');M.heard.unshift(m);M.heard.length=Math.min(M.heard.length,6)}
 function decide(M){
   M.st='held';const v=M.votes;M.votes=[];
   if(!v.length){M.ign++;return}
@@ -517,11 +527,11 @@ function decide(M){
     for(const e of exp){
       const hit=v.filter(p=>pc(p.m)===pc(e)),share=hit.reduce((a,p)=>a+p.c,0)/tot;
       if(share>=.3){
+        /* rätt tonnamn: rätt oktav räknas bara om den faktiskt hördes – annars den oktav som hördes mest */
+        const exact=v.filter(p=>p.m===e).reduce((a,p)=>a+p.c,0)/tot;
+        if(exact>=.3)return emit(M,e);
         const cnt={};hit.forEach(p=>cnt[p.m]=(cnt[p.m]||0)+p.c);
-        const modal=+Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0];
-        if(exp.includes(modal))return emit(M,modal);
-        const alt=exp.find(x=>pc(x)===pc(modal)&&Math.abs(x-modal)===12);
-        return emit(M,alt!=null?alt:modal);
+        return emit(M,+Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0]);
       }
     }
   }
@@ -544,10 +554,13 @@ function micLoop(){
   if(rms<thr){
     M.floor=M.floor*.95+rms*.05;
     if(M.st==='win'&&!blocked)decide(M);
+    if(M.st!=='idle'){M.idleAt=now;M.lastPk=M.pk||0}
     M.st='idle';M.cur=-1;
   }else{
-    const onset=M.st==='idle'||(rms>minRecent*1.5&&now-M.t0>140);
-    if(onset){M.st=blocked?'held':'win';M.t0=now;M.votes=[];M.chg=0}
+    /* nytt anslag: från tystnad (men inte en svag efterklang strax efter förra tonen) eller en tydlig ökning mitt i en ton */
+    const onset=M.st==='idle'?!(now-(M.idleAt||0)<300&&rms<(M.lastPk||0)*.25):(rms>minRecent*1.5&&now-M.t0>140&&rms>M.pk*.3);
+    if(onset){M.st=blocked?'held':'win';M.t0=now;M.votes=[];M.chg=0;M.pk=rms}
+    M.pk=Math.max(M.pk||0,rms);
     if(blocked&&M.st==='win')M.st='held';
     if(M.st==='win'){
       if(now-M.t0>40){p=pitchOf(M);if(p)M.votes.push(p)}
@@ -777,7 +790,7 @@ function relHint(m,sf){
 function noteRound(m,sf,text,o={}){
   const p={clef:o.clef||(sf==='F'?'F':'G'),bars:false,notes:[{t:0,m,d:4,h:sf==='F'?'L':'R'}]};
   return{text,key:sf+m,vis:()=>score(p,{scale:1.6}),
-    check:x=>eqN(x,m)||(pc(x)===pc(m)?'Rätt ton – men fel oktav. Titta noga var noten sitter!':'Inte riktigt. '+relHint(m,sf)),
+    check:x=>eqN(x,m)||(pc(x)===pc(m)?octMsg(x,m)+' Titta noga var noten sitter.':'Inte riktigt. '+relHint(m,sf)),
     showAfter:2,want:[m],okText:o.okText};
 }
 function nameRound(m,sf,text){
@@ -811,7 +824,7 @@ function placeRound(p,full,text){
   const L=H.find(x=>x.h==='L'),R=H.find(x=>x.h==='R');
   const t=full?`Lägg händerna som på bilden: vänster lillfinger på ${nmC(L.pos[5])}, höger tumme på ${nmC(R.pos[1])}. Spela första tonen i vänster hand, sedan i höger.`
              :`Händerna ligger likadant. Spela första tonen i vänster hand, sedan i höger.`;
-  return{text:t,vis,seq:[L.first.m,R.first.m],mode:S.input==='mic'?'pc':'midi',nocount:true,okText:'Händerna ligger rätt. Nu noterna!',then,
+  return{text:t,vis,seq:[L.first.m,R.first.m],mode:exactMode(),nocount:true,okText:'Händerna ligger rätt. Nu noterna!',then,
     hint:'Titta på bilden och börja om med vänster hand.'};
 }
 const pieceStation=(id,name,desc,text,pieces)=>({id,name,desc,count:pieces.length,make:i=>placeRound(pieces[i],i===0||!samePos(pieces[i-1],pieces[i]),text)});
@@ -891,8 +904,8 @@ const FING=[
 {id:'frh',name:'Höger hand i C-läge',desc:'Tummen på mitt-C, ett finger på varje vit tangent.',count:8,
  make(i,ctx){
   if(i===0)return{want:[60],text:'Höger hand i C-läge: tummen (1) på mitt-C och ett finger på varje vit tangent upp till G. Spela finger 1!',vis:()=>fingers(true),check:m=>eqN(m,60)||'Lägg tummen på mitt-C – till vänster om tvågruppen i mitten.'};
-  if(i===6)return{text:'Spela 1 2 3 4 5 – och tillbaka 4 3 2 1. Ett finger per tangent!',seq:[60,62,64,65,67,65,64,62,60],mode:S.input==='mic'?'pc':'midi',hint:'Börja om från tummen på mitt-C.'};
-  if(i===7)return{text:'Spela finger 1, 3, 5, 3, 1 – du hoppar över en tangent varje gång.',seq:[60,64,67,64,60],mode:S.input==='mic'?'pc':'midi',hint:'Börja om från tummen.',okText:'Snyggt! C, E och G är tonerna i C-durackordet.'};
+  if(i===6)return{text:'Spela 1 2 3 4 5 – och tillbaka 4 3 2 1. Ett finger per tangent!',seq:[60,62,64,65,67,65,64,62,60],mode:exactMode(),hint:'Börja om från tummen på mitt-C.'};
+  if(i===7)return{text:'Spela finger 1, 3, 5, 3, 1 – du hoppar över en tangent varje gång.',seq:[60,64,67,64,60],mode:exactMode(),hint:'Börja om från tummen.',okText:'Snyggt! C, E och G är tonerna i C-durackordet.'};
   let f;do f=1+Math.floor(Math.random()*5);while(f===ctx.lf||f===1&&i<3);ctx.lf=f;
   return{text:`Spela finger ${f} i höger hand!`,vis:i<3?()=>fingers(true):null,
     check:m=>{if(eqN(m,RHF[f]))return true;const g=Object.keys(RHF).find(k=>eqN(m,RHF[k]));return g?`Det var finger ${g}. Räkna från tummen: 1, 2, 3 …`:'Lägg handen i C-läge först: tummen på mitt-C.'},showAfter:2,want:[RHF[f]]};
@@ -900,8 +913,8 @@ const FING=[
 {id:'flh',name:'Vänster hand i C-läge',desc:'Lillfingret på C under mitt-C – tummen hamnar på G.',count:8,
  make(i,ctx){
   if(i===0)return{want:[48],text:'Vänster hand i C-läge: lillfingret (5) på C:et under mitt-C. Tummen (1) hamnar på G. Spela finger 5!',vis:fingersL,check:m=>eqN(m,48)||'Hitta C:et precis under mitt-C och lägg lillfingret där.'};
-  if(i===6)return{text:'Spela 5 4 3 2 1 – och tillbaka 2 3 4 5.',seq:[48,50,52,53,55,53,52,50,48],mode:S.input==='mic'?'pc':'midi',hint:'Börja om med lillfingret på C.'};
-  if(i===7)return{text:'Spela finger 5, 3, 1, 3, 5 – hoppa över en tangent varje gång.',seq:[48,52,55,52,48],mode:S.input==='mic'?'pc':'midi',hint:'Börja om med lillfingret.',okText:'Snyggt! Samma C-durackord – fast i vänster hand.'};
+  if(i===6)return{text:'Spela 5 4 3 2 1 – och tillbaka 2 3 4 5.',seq:[48,50,52,53,55,53,52,50,48],mode:exactMode(),hint:'Börja om med lillfingret på C.'};
+  if(i===7)return{text:'Spela finger 5, 3, 1, 3, 5 – hoppa över en tangent varje gång.',seq:[48,52,55,52,48],mode:exactMode(),hint:'Börja om med lillfingret.',okText:'Snyggt! Samma C-durackord – fast i vänster hand.'};
   let f;do f=1+Math.floor(Math.random()*5);while(f===ctx.lf||f===5&&i<3);ctx.lf=f;
   return{text:`Spela finger ${f} i vänster hand!`,vis:i<3?fingersL:null,
     check:m=>{if(eqN(m,LHF[f]))return true;const g=Object.keys(LHF).find(k=>eqN(m,LHF[k]));return g?`Det var finger ${g}. I vänster hand är tummen (1) närmast mitten av pianot.`:'Lägg handen i C-läge först: lillfingret på C:et under mitt-C.'},showAfter:2,want:[LHF[f]]};
@@ -949,7 +962,7 @@ const NOT=[
  make(i){
   if(i===2||i===5){const hop=Math.random()<.5,a=rnd([60,62,64]),b=fromDia(dia(a)+(hop?2:1));
     return{text:'Lyssna! Hörde du ett steg eller ett hopp?',play:()=>playSeq([a,b],{bpm:70}),replayOnMiss:true,choices:[{label:'Steg',ok:!hop},{label:'Hopp',ok:hop}],hint:'Lyssna igen. Ett hopp är lite större än ett steg.',okText:hop?'Ja, ett hopp!':'Ja, ett steg!'}}
-  if(i===6)return{text:'Spela mitt-C och sedan ett hopp uppåt.',seq:[60,64],mode:S.input==='mic'?'pc':'midi',hint:'Ett hopp: hoppa över en vit tangent. Från C hoppar du till E.',okText:'Ja! Från C ett hopp upp är E.'};
+  if(i===6)return{text:'Spela mitt-C och sedan ett hopp uppåt.',seq:[60,64],mode:exactMode(),hint:'Ett hopp: hoppa över en vit tangent. Från C hoppar du till E.',okText:'Ja! Från C ett hopp upp är E.'};
   if(i===7)return{text:'Spela G och sedan ett steg nedåt.',seq:[67,65],mode:'pc',hint:'Ett steg: nästa vita tangent. Från G ett steg ner är F.',okText:'Ja! Från G ett steg ner är F.'};
   const hop=[false,true,true,false,true,false][i],d1=3+Math.floor(Math.random()*4),dir=Math.random()<.5?1:-1,d2=d1+dir*(hop?2:1);
   const p={clef:'N',bars:false,notes:[{t:0,m:fromDia(d1),d:1,h:'R'},{t:1,m:fromDia(d2),d:1,h:'R'}]};
@@ -1019,7 +1032,7 @@ const HV={id:'bhv',name:'Höger och vänster',desc:'G-klav och F-klav, höger oc
     choices:[{label:'Ovanför noterna',ok:false},{label:'Under noterna',ok:true}],hint:'Titta på det nedre notsystemet, F-klaven.',
     okText:'Ja! Höger hands siffror står ovanför noterna och vänster hands under. Samma ton – men olika fingrar!',longOk:true};
   return{text:'Lägg händerna som på bilden. Spela C med vänster lillfinger och sedan mitt-C med höger tumme.',vis:()=>kbHand({hands:CPOS(),glow:[['L',5],['R',1]]}),
-    seq:[48,60],mode:S.input==='mic'?'pc':'midi',hint:'Börja om: vänster lillfinger på C:et under mitt-C.',okText:'Snyggt! Nu vet du hur händerna och klaverna hör ihop.',longOk:true};
+    seq:[48,60],mode:exactMode(),hint:'Börja om: vänster lillfinger på C:et under mitt-C.',okText:'Snyggt! Nu vet du hur händerna och klaverna hör ihop.',longOk:true};
  }};
 const BAS=[
  HV,
@@ -1233,11 +1246,11 @@ function answer(m){
   const s=st;if(!s||s.busy||!s.r)return;const r=s.r;
   if(r.steps){
     const step=r.steps[s.pos];if(!step)return;
-    const exact=S.input!=='mic'&&!r.pcOnly,hit=step.ms.find(w=>exact?w===m:pc(w)===pc(m));
+    const exact=!loose()&&!r.pcOnly,hit=step.ms.find(w=>exact?w===m:pc(w)===pc(m));
     if(hit===undefined){
       s.got=[];const n=step.ns[0],sf=n.h==='L'&&(r.p.clef!=='G')?'F':'G';
       s.miss++;s.sm++;
-      fb(step.ms.some(w=>pc(w)===pc(m))?'Rätt ton – men fel oktav!':'Titta på noten igen. '+relHint(n.m,r.p.clef==='N'?'G':sf),'no');
+      fb(step.ms.some(w=>pc(w)===pc(m))?octMsg(m,step.ms.find(w=>pc(w)===pc(m))):'Titta på noten igen. '+relHint(n.m,r.p.clef==='N'?'G':sf),'no');
       if(s.sm>=2)step.ms.forEach(w=>flash(w,'show',1100));
       return;
     }
@@ -1320,6 +1333,7 @@ function inputLabel(){
 function renderOpts(){
   $('#opts').innerHTML=MODES.map(m=>{const av=!m.ok||m.ok();return`<button class="opt" data-mode="${m.id}" aria-pressed="${S.input===m.id}" ${av?'':'disabled'}>${ICON[m.icon]}<span><b>${m.t}</b><small>${av?m.d:'Stöds inte i den här webbläsaren.'}</small></span></button>`}).join('');
   $('#voiceTog').textContent=S.voice?'På':'Av';
+  $('#octTog').textContent=S.oct?'På':'Av';
   $('#allTog').textContent=S.all?'På':'Av';
   document.querySelectorAll('#sensSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.sens));
   diag();
@@ -1349,6 +1363,7 @@ $('#sensSeg').addEventListener('click',e=>{const b=e.target.closest('button');if
 $('#setClose').onclick=()=>$('#setOv').hidden=true;
 $('#setOv').addEventListener('click',e=>{if(e.target.id==='setOv')$('#setOv').hidden=true});
 $('#opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)setInput(b.dataset.mode)});
+$('#octTog').onclick=()=>{S.oct=!S.oct;save();renderOpts()};
 $('#voiceTog').onclick=()=>{S.voice=!S.voice;if(!S.voice)hush();save();renderOpts()};
 $('#allTog').onclick=()=>{S.all=!S.all;save();renderOpts();renderIsland();renderMap()};
 $('#resetBtn').onclick=()=>{S.stars={};S.nst={};S.days=[];save();renderIsland();renderMap();toast('Stjärnor och notstatistik är nollställda.')};
