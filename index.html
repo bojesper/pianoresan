@@ -202,6 +202,12 @@ main{flex:1;display:flex;flex-direction:column}
 .opt svg{width:30px;height:30px;flex:none;color:var(--co-t)}
 .opt b{display:block;font:600 17px var(--ui)}
 .opt small{display:block;color:var(--soft);font-size:14px}
+.diag{background:var(--bg2);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.diag p{margin:0}.dl{font-size:14px;color:var(--soft)}.dn{font:600 18px var(--ui)}
+.dbar{position:relative;display:block;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.dbar i{display:block;height:100%;width:0;background:var(--ok);transition:width .06s}
+.dbar em{position:absolute;left:30%;top:0;bottom:0;width:2px;background:var(--ink);opacity:.5}
+.dsens{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .msg{background:var(--nobg);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:14px}
 .tog{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 0;border-top:1px solid var(--line)}
 .tog small{color:var(--soft)}
@@ -310,6 +316,14 @@ main{flex:1;display:flex;flex-direction:column}
     <h2 id="setH">Hur spelar du?</h2>
     <div id="opts" style="display:flex;flex-direction:column;gap:10px"></div>
     <p class="msg" id="setMsg" hidden></p>
+    <div class="diag" id="diag" hidden>
+      <b>Mikrofontest</b>
+      <p class="dl">Spela en ton i taget på pianot. Tangenten lyser upp nere på skärmen när appen registrerar den.</p>
+      <span class="dbar"><i id="dLvl"></i><em></em></span>
+      <p id="dNote" class="dn">–</p>
+      <p class="dl">Senast registrerade: <span id="dHeard">–</span></p>
+      <div class="dsens"><span>Känslighet</span><div class="seg" id="sensSeg" role="group" aria-label="Känslighet"><button data-s="low">Låg</button><button data-s="mid">Normal</button><button data-s="high">Hög</button></div></div>
+    </div>
     <div class="tog"><span><b>Uppläsning</b><br><small id="voiceInfo">Instruktionerna läses upp.</small></span><button class="btn alt" id="voiceTog"></button></div>
     <div class="tog"><span><b>För vuxna:</b> lås upp alla öar och stationer</span><button class="btn alt" id="allTog"></button></div>
     <div class="tog"><span><b>För vuxna:</b> nollställ stjärnor och statistik</span><button class="btn alt" id="resetBtn">Nollställ</button></div>
@@ -383,9 +397,9 @@ $('#setBtn').innerHTML=ICON.gear;
 
 /* ---------- sparat ---------- */
 const KEY='pianoresan.v1';
-const S={input:'screen',voice:true,stars:{},all:false,ready:false,nst:{},days:[]};
-try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if(o&&typeof o==='object'){if(typeof o.voice==='boolean')S.voice=o.voice;if(o.stars&&typeof o.stars==='object')S.stars=o.stars;if(o.nst&&typeof o.nst==='object')S.nst=o.nst;if(Array.isArray(o.days))S.days=o.days.filter(x=>typeof x==='string');S.all=!!o.all}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({voice:S.voice,stars:S.stars,all:S.all,nst:S.nst,days:S.days}))}catch(e){}};
+const S={input:'screen',voice:true,stars:{},all:false,ready:false,nst:{},days:[],sens:'mid'};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if(o&&typeof o==='object'){if(typeof o.voice==='boolean')S.voice=o.voice;if(o.stars&&typeof o.stars==='object')S.stars=o.stars;if(o.nst&&typeof o.nst==='object')S.nst=o.nst;if(Array.isArray(o.days))S.days=o.days.filter(x=>typeof x==='string');if(['low','mid','high'].includes(o.sens))S.sens=o.sens;S.all=!!o.all}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({voice:S.voice,stars:S.stars,all:S.all,nst:S.nst,days:S.days,sens:S.sens}))}catch(e){}};
 const eqN=(x,m)=>S.input==='mic'?pc(x)===pc(m):x===m;
 
 /* ---------- ljud ---------- */
@@ -438,21 +452,30 @@ function hush(){try{if(tts)tts.stop();else if('speechSynthesis' in window)speech
 
 /* ---------- mikrofon (tonhöjd med YIN) ---------- */
 let mic=null;
-function yin(b,sr,d){
-  const W=1024,tMax=Math.min(W-1,Math.floor(sr/55)),tMin=Math.max(2,Math.floor(sr/2200));
-  let run=0,found=-1;d[0]=1;
-  for(let t=1;t<=tMax;t++){let s=0;for(let i=0;i<W;i++){const x=b[i]-b[i+t];s+=x*x}run+=s;d[t]=run?s*t/run:1}
-  for(let t=tMin;t<=tMax;t++){if(d[t]<.12){while(t+1<=tMax&&d[t+1]<d[t])t++;found=t;break}}
-  if(found<0)return 0;
-  let bt=found;
-  if(found<tMax){const a=d[found-1],c=d[found+1],den=a+c-2*d[found];if(den)bt=found+(a-c)/(2*den)}
-  return sr/bt;
+/* McLeod Pitch Method: normaliserad autokorrelation, tål svaga grundtoner och ostämda pianon */
+const SENS={low:{min:.004,mul:4,clar:.8},mid:{min:.0015,mul:2.5,clar:.7},high:{min:.0006,mul:1.8,clar:.6}};
+function mpm(b,sr,d,clarMin){
+  const W=1024,tMax=Math.min(W-2,Math.floor(sr/50)),tMin=Math.floor(sr/2300);
+  for(let t=0;t<=tMax;t++){let ac=0,m=0;for(let i=0;i<W;i++){const x=b[i],y=b[i+t];ac+=x*y;m+=x*x+y*y}d[t]=m?2*ac/m:0}
+  let t=1;while(t<tMax&&d[t]>0)t++;
+  const peaks=[];let bi=-1,bv=-1,maxv=0;
+  for(;t<tMax;t++){
+    if(d[t]>0){if(d[t]>bv){bv=d[t];bi=t}}
+    else if(bi>=0){peaks.push(bi);if(bv>maxv)maxv=bv;bi=-1;bv=-1}
+  }
+  if(bi>=0){peaks.push(bi);if(bv>maxv)maxv=bv}
+  if(!peaks.length||maxv<clarMin)return null;
+  const k=peaks.find(q=>d[q]>=.88*maxv&&q>=tMin);
+  if(k==null)return null;
+  let bt=k;const a=d[k-1],c=d[k+1],den=a+c-2*d[k];if(den)bt=k+(a-c)/(2*den);
+  return{f:sr/bt,c:d[k]};
 }
 async function startMic(){
   const a=A();
   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   const src=a.createMediaStreamSource(stream),an=a.createAnalyser();an.fftSize=2048;src.connect(an);
-  mic={stream,an,buf:new Float32Array(2048),d:new Float32Array(1100),floor:.003,last:0,cand:-1,cn:0,cur:-1,sr:a.sampleRate,fr:0};
+  mic={stream,an,buf:new Float32Array(2048),d:new Float32Array(1100),floor:.001,last:0,cand:-1,cn:0,cur:-1,sr:a.sampleRate,fr:0,info:{},heard:[]};
+  if(a.state!=='running')a.resume();
   micLoop();
 }
 function stopMic(){if(mic){mic.stream.getTracks().forEach(t=>t.stop());mic=null}$('#meter').hidden=true}
@@ -462,21 +485,33 @@ function micLoop(){
   if(M.fr%2===0){
     M.an.getFloatTimeDomainData(M.buf);
     let s=0;for(let i=0;i<M.buf.length;i++)s+=M.buf[i]*M.buf[i];
-    const rms=Math.sqrt(s/M.buf.length),thr=Math.max(.006,M.floor*4);
-    $('#meter i').style.width=Math.min(100,rms/thr*25)+'%';
+    const Z=SENS[S.sens]||SENS.mid,rms=Math.sqrt(s/M.buf.length),thr=Math.max(Z.min,M.floor*Z.mul);
+    $('#meter i').style.width=Math.min(100,rms/thr*30)+'%';
     const blocked=performance.now()<blockUntil||speaking;
-    if(blocked){M.cur=-1;M.cn=0;M.cand=-1}
-    else if(rms<thr){M.floor=M.floor*.97+rms*.03;M.cur=-1;M.cn=0;M.cand=-1}
+    let p=null;
+    if(rms<thr){M.floor=M.floor*.95+rms*.05;M.cur=-1;M.cn=0;M.cand=-1}
     else{
-      if(M.last>0&&rms>M.last*1.8){M.cur=-1;M.cn=0}
-      const f=yin(M.buf,M.sr,M.d);
-      if(f){const m=Math.round(69+12*Math.log2(f/440));
+      if(M.last>0&&rms>M.last*1.6){M.cur=-1;M.cn=0}
+      p=mpm(M.buf,M.sr,M.d,Z.clar);
+      if(p&&p.f>40&&p.f<2300){const m=Math.round(69+12*Math.log2(p.f/440));p.m=m;
         if(m===M.cand)M.cn++;else{M.cand=m;M.cn=1}
-        if(M.cn>=2&&m!==M.cur){M.cur=m;noteIn(m,'mic')}}
+        if(M.cn>=2&&m!==M.cur){M.cur=m;if(!blocked){noteIn(m,'mic');M.heard.unshift(m);M.heard.length=Math.min(M.heard.length,6)}}}
+      else M.cn=0;
     }
+    M.info={rms,thr,p,blocked};
     M.last=rms;
+    if(!$('#setOv').hidden)diag();
   }
   requestAnimationFrame(micLoop);
+}
+const nn=m=>PCN[pc(m)]+(Math.floor(m/12)-1);
+function diag(){
+  const e=$('#diag');if(!e)return;
+  if(!mic){e.hidden=true;return}
+  e.hidden=false;const I=mic.info||{};
+  $('#dLvl').style.width=Math.min(100,(I.rms||0)/(I.thr||1)*30)+'%';
+  $('#dNote').textContent=I.blocked?'Väntar – appen spelar eller pratar':I.p&&I.p.m!=null?`${nn(I.p.m)} · ${Math.round(I.p.f)} Hz · säkerhet ${Math.round(I.p.c*100)} %`:(I.rms||0)<(I.thr||1)?'Tyst – spela en ton':'Hör ljud men ingen tydlig ton';
+  $('#dHeard').textContent=mic.heard.length?mic.heard.map(nn).join('  '):'–';
 }
 
 /* ---------- MIDI ---------- */
@@ -1094,6 +1129,8 @@ function renderOpts(){
   $('#opts').innerHTML=MODES.map(m=>{const av=!m.ok||m.ok();return`<button class="opt" data-mode="${m.id}" aria-pressed="${S.input===m.id}" ${av?'':'disabled'}>${ICON[m.icon]}<span><b>${m.t}</b><small>${av?m.d:'Stöds inte i den här webbläsaren.'}</small></span></button>`}).join('');
   $('#voiceTog').textContent=S.voice?'På':'Av';
   $('#allTog').textContent=S.all?'På':'Av';
+  document.querySelectorAll('#sensSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.sens));
+  diag();
   voiceInfo();
 }
 function voiceInfo(){$('#voiceInfo').textContent=canSpeak()?'Instruktionerna läses upp.':'Ingen svensk röst hittades – texten visas på skärmen.'}
@@ -1116,6 +1153,7 @@ async function setInput(id){
 }
 function openSet(){renderOpts();setMsg('');$('#setOv').hidden=false}
 $('#inChip').onclick=openSet;$('#setBtn').onclick=openSet;
+$('#sensSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.sens=b.dataset.s;save();renderOpts()});
 $('#setClose').onclick=()=>$('#setOv').hidden=true;
 $('#setOv').addEventListener('click',e=>{if(e.target.id==='setOv')$('#setOv').hidden=true});
 $('#opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)setInput(b.dataset.mode)});
