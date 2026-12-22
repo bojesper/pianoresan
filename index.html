@@ -664,7 +664,31 @@ function loadVoices(){try{svVoice=speechSynthesis.getVoices().find(v=>/^sv/i.tes
 if('speechSynthesis' in window){loadVoices();try{speechSynthesis.onvoiceschanged=loadVoices}catch(e){}}
 if(window.claude&&typeof window.claude.use==='function'){window.claude.use('tts').then(t=>{tts=t;voiceInfo()}).catch(()=>{})}
 const canSpeak=()=>!!(tts||svVoice);
-function speak(t){
+/* Inspelade instruktioner: rost/<id>.mp3, där id räknas fram ur texten. Texter utan inspelning läses av webbläsarens röst. */
+const ROST=new Set('00ab7557 0cab91e6 16c06640 1b5872ed 207f43a0 2a391c31 2d8e5647 2de6355e 2fb5c76c 36e14b36 3d29dde9 3fac051a 4706843e 49173c13 4e39ace5 5524fdec 56efd8eb 624f7e99 64de24bc 6543a270 6c3961c2 6cc42bee 6e49effa 70a4c203 7442e10b 772b4004 7a5cb1c2 82d0d9b6 857d0b63 86f07144 86f6893e 8771327b 87c86cc7 896281b6 8b76bfbe 8c120dca 8e0ea983 955aaeed 979b5ae3 9b91236b 9c3b0eb6 9e709234 a6302daf a74df5cf a75d2ac1 a9c6d025 aea2840d b0c86dbf b459a260 b4e87dce b5382528 b6d88fe4 b93d24b7 bde24909 c2093e37 c2873858 c4675ee1 d3ed1588 d6f0d89e dc4e7381 dcef9aa9 dd75a43d df876232 e2f277bc e2f7b297 e64218f1 eb7441bf ede0e6fa f32577b4 f40b48e1 f5e78536 f9f06337 fd287e28 ff216f3f'.split(' '));
+const rid=t=>{let x=2166136261;for(let i=0;i<t.length;i++)x=Math.imul(x^t.charCodeAt(i),16777619)>>>0;return x.toString(16).padStart(8,'0')};
+const hasClip=t=>location.protocol!=='file:'&&ROST.has(rid(t));
+const clips=new Map();let clipSrc=null,clipNo=0;
+function loadClip(id){
+  if(!clips.has(id))clips.set(id,fetch('rost/'+id+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((y,n)=>A().decodeAudioData(b,y,n))).catch(e=>{clips.delete(id);throw e}));
+  return clips.get(id);
+}
+async function playClip(t){
+  const no=++clipNo;speaking=true;
+  try{
+    const b=await Promise.race([loadClip(rid(t)),wait(3000).then(()=>{throw 0})]);
+    if(no!==clipNo)return true;
+    await new Promise(y=>{const s=clipSrc=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.onended=y;s.start();setTimeout(y,b.duration*1000+400)});
+  }catch(e){if(no===clipNo){speaking=false;return false}return true}
+  if(no===clipNo){clipSrc=null;speaking=false;blockUntil=Math.max(blockUntil,performance.now()+300)}
+  return true;
+}
+async function speak(t){
+  if(!S.voice)return;
+  if(hasClip(t)){hush();if(await playClip(t))return}
+  return sayTts(t);
+}
+function sayTts(t){
   return new Promise(res=>{
     if(!S.voice||!canSpeak())return res();
     let fin=false;const done=()=>{if(fin)return;fin=true;speaking=false;blockUntil=Math.max(blockUntil,performance.now()+300);res()};
@@ -673,7 +697,7 @@ function speak(t){
     try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.voice=svVoice;u.lang=svVoice.lang;u.rate=.95;u.onend=done;u.onerror=done;speechSynthesis.speak(u)}catch(e){done()}
   });
 }
-function hush(){try{if(tts)tts.stop();else if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}speaking=false}
+function hush(){clipNo++;if(clipSrc){try{clipSrc.stop()}catch(e){}clipSrc=null}try{if(tts)tts.stop();else if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}speaking=false}
 
 /* ---------- mikrofon (tonhöjd med YIN) ---------- */
 let mic=null;
@@ -1893,7 +1917,7 @@ function finish(){
   const last=s.k>=ISL[curI].st.length-1;
   $('#dNext').hidden=false;$('#dNext').textContent=g?'Fler låtar':last?'Till kartan':'Nästa station';
   $('#dIsl').hidden=!!g;
-  chime();speak($('#dtitle').textContent+' '+$('#dtext').textContent);
+  chime();{const a=$('#dtitle').textContent;speak(hasClip(a)?a:a+' '+$('#dtext').textContent)}
 }
 $('#dAgain').onclick=()=>{const g=st.def.song;startStation(st.k).then(()=>{if(g&&st){st.i=st.def.count-1;nextRound()}})};
 $('#dIsl').onclick=()=>{leaveStation();renderIsland();show('island')};
@@ -1921,7 +1945,7 @@ function renderOpts(){
   diag();
   voiceInfo();
 }
-function voiceInfo(){$('#voiceInfo').textContent=canSpeak()?'Instruktionerna läses upp.':'Ingen svensk röst hittades – texten visas på skärmen.'}
+function voiceInfo(){$('#voiceInfo').textContent=canSpeak()?'Instruktionerna läses upp.':'De två första öarna har inspelad röst. I övrigt visas texten på skärmen, eftersom ingen svensk röst hittades här.'}
 function setMsg(t){const e=$('#setMsg');e.textContent=t||'';e.hidden=!t}
 async function setInput(id){
   setMsg('');A();
