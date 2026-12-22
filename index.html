@@ -98,6 +98,7 @@ main{flex:1;display:flex;flex-direction:column}
 .iprog .mbar{flex:1;margin:0;background:rgba(255,255,255,.2)}
 .back{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:12px;padding:8px 14px 8px 8px;min-height:44px;cursor:pointer;font:500 15px var(--ui)}
 .back svg{width:20px;height:20px}
+.lfilt{max-width:1320px;margin:0 auto;padding:20px max(16px,3vw) 0}.lfilt[hidden]{display:none}.lfilt+.stations{padding-top:16px}
 .stations{max-width:1320px;margin:0 auto;padding:24px max(16px,3vw) 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
 .stn{display:flex;align-items:center;gap:16px;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;text-align:left;cursor:pointer;box-shadow:0 3px 0 var(--line);transition:border-color .12s,transform .12s}
 .stn:hover:not(:disabled){border-color:var(--co-t);transform:translateY(-1px)}
@@ -342,6 +343,7 @@ body.playing.listen .kb{height:clamp(64px,12vh,110px)}
           <div class="iprog"><span class="mbar"><i id="iBar"></i></span><span id="iCount"></span></div></div>
       </div>
     </div></div>
+    <div class="lfilt" id="lfilt" hidden></div>
     <div class="stations" id="stations"></div>
     <p class="note" id="lockNote">Stationerna låses upp i tur och ordning. En vuxen kan låsa upp allt under inställningar.</p>
   </section>
@@ -554,9 +556,18 @@ const STYLE={
   svan(b,c,t,s){const q=padOf(c).sort((x,y)=>x-y);if(b%2===0)pad(c,t,s*2,.03);if(b===0)bas(lowOf(c.b),t,s*3.8,.22);vox(q[b%q.length]+12,t+s/2,s*.6,.05,{pluck:true,lp:2200});vox(q[(b+1)%q.length],t,s*.6,.06,{pluck:true,lp:2200})},
   elise(b,c,t,s){const q=c.pcs,r=lowOf(c.r);if(b===0){vox(r,t,s*1.6,.22,{pluck:true});vox(r+7,t+s/2,s*1.4,.17,{pluck:true})}if(b===1)vox(r+12,t,s*1.4,.17,{pluck:true})},
   pixel(b,c,t,s){const q=c.pcs.map(x=>72+x),sq={w:['square'],lp:3800,pluck:true};[0,1,2,3].forEach(k=>vox(q[(b+k)%q.length]-(k===3?12:0),t+k*s/4,s*.22,.022,sq));vox(lowOf(b%2?(c.r+7)%12:c.b),t,s*.4,.15,sq);if(b%2)nois(t,.06,.07,'highpass',5000);else kick(t,.3);nois(t+s/2,.03,.03,'highpass',8000)},
+  polka(b,c,t,s){if(b%2===0){kick(t,.4);bas(lowOf(b?(c.r+7)%12:c.b),t,s*.6)}else snare(t,.08);stab(c,t+s/2,.12,.08);hat(t+s/2,.05)},
+  marsch(b,c,t,s){if(b%2===0){kick(t,.4);bas(lowOf(b?(c.r+7)%12:c.b),t,s*.8)}else{stab(c,t,.2,.09);snare(t,.1)}if(b===3){snare(t+s/2,.06);snare(t+s*.75,.06)}},
+  vals(b,c,t,s){if(b===0)bas(lowOf(c.b),t,s*1.6,.3);else stab(c,t,s*.5,.06)},
+  julvals(b,c,t,s){jingle(t,b?.04:.07);STYLE.vals(b,c,t,s)},
+  tyst(b,c,t,s,n){if(b===0)bas(lowOf(c.b),t,s*.5,.2);if(b===2)stab(c,t,.12,.05);if(n==='C'&&b===0){kick(t,1);snare(t,.35);pad(c,t,s*3,.14)}},
+  latin(b,c,t,s){hat(t);hat(t+s/2,.05);if(b===0){bas(lowOf(c.b),t,s*1.2);kick(t,.35)}if(b===1){bas(lowOf((c.r+7)%12),t+s/2,s*.45);stab(c,t+s/2,.16,.09)}if(b===3){bas(lowOf((c.r+7)%12),t,s*.8);stab(c,t,.16,.09)}if(b===2)nois(t,.03,.09,'bandpass',2600)},
+  rag(b,c,t,s){if(b%2===0)bas(lowOf(b?(c.r+7)%12:c.b),t,s*.7);else stab(c,t,.18,.11)},
+  orgel(b,c,t,s){if(b===0){padOf(c).forEach(m=>vox(m,t,s*3.9,.03,{w:['square','sine'],lp:1300,at:.05}));vox(lowOf(c.b)-12,t,s*3.9,.2,{w:['sine','triangle'],lp:400,at:.05})}},
+  episk(b,c,t,s){if(b===0){pad(c,t,s*3.8,.04);bas(lowOf(c.b),t,s*1.8,.3);kick(t,.6)}if(b===2){kick(t,.4);nois(t,.12,.07,'lowpass',260)}if(b===3){kick(t+s/2,.3)}},
   groove(b,c,t,s){if(b%2===0)kick(t);else snare(t,.12);hat(t);hat(t+s/2,.03);if(b===0)bas(lowOf(c.b),t,s*.9);if(b===2)bas(lowOf(c.b),t,s*.6,.26);if(b===0)pad(c,t,s*3.8,.022)}
 };
-const MIX={pop:.45,swing:.38,jul:.5,klock:.5,troll:.55,svan:.6,fanfar:1,pixel:1.6,elise:2.4,groove:.6};
+const MIX={pop:.45,swing:.38,jul:.5,klock:.5,troll:.55,svan:.6,fanfar:1,pixel:1.6,elise:2.4,groove:.6,polka:.45,marsch:.42,vals:.6,julvals:.6,tyst:.7,latin:.42,rag:.5,orgel:.6,episk:.5};
 function compBeat(p,beat,t,s){
   const bpb=p.bpb||4,bar=Math.floor(beat/bpb),b=beat%bpb;let n=p.chords[bar%p.chords.length];if(!n||n==='-')return;
   if(n.includes(',')){const[x,y]=n.split(',');n=b<bpb/2?x:y}
@@ -638,7 +649,7 @@ function tempoActs(r){
   if(r.sum&&r.sum.self)return`<div class="row"><button class="btn big" data-act="selfok">Ja, hela vägen</button><button class="btn big" data-act="selfno">Nej, jag tappade bort mig</button></div>`;
   if(r.comp==null)u+=seg('comp',S.comp,[[true,'Komp på'],[false,'Bara puls']],'Komp');
   if(!r.fix)u+=seg('tmp',S.tmp,[['slow','Lugnt'],['mid','Lagom'],['full','Fullt tempo']],'Tempo');
-  if(r.song&&r.song.duo)u+=seg('hm',r.hm,[['R','Nivå 1'],['2','Nivå 2'],['3','Nivå 3']],'Nivå');
+  if(r.song&&r.song.duo)u+=seg('hm',r.hm,[['R','Nivå 1'],['2','Nivå 2']].concat(r.song.l3?[['3','Nivå 3']]:[]),'Nivå');
   if(mic&&comp)u+=seg('hp',S.hp,[[false,'Högtalare'],[true,'Hörlurar']],'Hur hörs kompet?');
   const done=r.sum&&r.sum.pct!=null;
   let b=`<button class="btn ${done&&r.sum.pct>=.6?'alt':'tan'}" data-act="run">${ICON.play}${r.sum?'En gång till':'Starta'}</button>`;
@@ -1119,7 +1130,7 @@ function score(p,o={}){
 /* långa stycken delas i rader; bara raden man spelar och nästa visas, som när man läser i förväg */
 function scoreRows(p,o={}){
   const bpb=p.bpb||4,tot=totBars(p),per=innerWidth<620?2:(p.per||4),rows=Math.ceil(tot/per);
-  const tight=!run&&(innerHeight<820&&S.input==='screen'||innerWidth<620);
+  const tight=!run&&(innerHeight<820&&(S.input==='screen'||p.clef==='GF')||innerWidth<620);
   const show=tight?1:Math.min(rows,innerHeight>900?(p.clef==='GF'?2:3):(p.clef==='GF'?(innerWidth>620&&S.input!=='screen'?2:1):2));
   const at=o.hiT!=null?o.hiT:o.cur!=null&&o.cur<1e8?o.cur:o.cur?0:0;
   let r=Math.min(Math.floor(at/bpb/per),rows-1);r=Math.max(0,Math.min(r,rows-show));
@@ -1454,7 +1465,7 @@ const TVA=[
 ];
 
 /* ---------- låtar ---------- */
-/* Alla melodier är fria från upphovsrätt. cuts = övningsdelar i slag [namn,från,till], pos = var fingrarna 1–5 ligger när delen börjar */
+/* Alla melodier är fria från upphovsrätt. cuts = övningsdelar i slag [namn,från,till,ev. eget handläge], pos = var fingrarna 1–5 ligger när delen börjar */
 const CR='C4 D4 E4 F4 G4',CL='G3 F3 E3 D3 C3';
 const SONGS=[
 {id:'ode',name:'Ode till glädjen',by:'Ludwig van Beethoven, 1824',lvl:1,where:'Höger hand i C-läge',bpm:112,style:'pop',
@@ -1510,7 +1521,113 @@ const SONGS=[
  r:'-:2 E5:.5 D#5:.5 | E5:.5 D#5:.5 E5:.5 H4:.5 D5:.5 C5:.5 | A4 -:.5 C4:.5 E4:.5 A4:.5 | H4 -:.5 E4:.5 G#4:.5 H4:.5 | C5 -:.5 E4:.5 E5:.5 D#5:.5 | E5:.5 D#5:.5 E5:.5 H4:.5 D5:.5 C5:.5 | A4 -:.5 C4:.5 E4:.5 A4:.5 | H4 -:.5 E4:.5 C5:.5 H4:.5 | A4:3',
  rf:'5 4 5 4 5 2 4 3 1 >1 2 4 5 >1 2 4 5 >1 >5 4 5 4 5 2 4 3 1 >1 2 4 5 >1 >3 2 1',
  chords:['-','-','Am','E','Am','-','Am','E','Am'],cuts:[['Del 1',0,13],['Del 2',14,27]],pos:{R:'A4 H4 C5 D5 E5'},
- tip:'Vid varje ring runt en siffra: lyft handen lugnt och landa på den nya tangenten. Skynda aldrig flytten.'}
+ tip:'Vid varje ring runt en siffra: lyft handen lugnt och landa på den nya tangenten. Skynda aldrig flytten.'},
+{id:'nya',name:'Nya världen: finalen',by:'Antonín Dvořák, 1893',lvl:1,where:'Fem toner med höger hand',bpm:126,style:'episk',
+ r:'A4:2 H4 C5 | H4:1.5 A4:.5 A4:2 | A4:2 G4 E4:.5 G4:.5 | A4:3 - | A4:2 H4 C5 | H4:1.5 A4:.5 A4:2 | A4:2 G4 E4:.5 G4:.5 | A4:4',rf:'3 4 5 4 3 3 3 2 1 2 3 3 4 5 4 3 3 3 2 1 2 3',
+ l2:'A3:4 | E3:2 A3:2 | F3:2 G3:2 | A3:4 | A3:4 | E3:2 A3:2 | F3:2 G3:2 | A3:4',lf2:'1 4 1 3 2 1 1 4 1 3 2 1',
+ l3:'A3 E3 A3 E3 | E3:2 A3 E3 | F3 A3 G3 D3 | A3 E3 A3:2 | A3 E3 A3 E3 | E3:2 A3 E3 | F3 A3 G3 D3 | A3 E3 A3:2',lf3:'1 4 1 4 4 1 4 3 1 2 5 1 4 1 1 4 1 4 4 1 4 3 1 2 5 1 4 1',
+ chords:['Am','Em,Am','F,G','Am','Am','Em,Am','F,G','Am'],cuts:[['Del 1',0,16],['Del 2',16,32]],pos:{R:'E4 G4 A4 H4 C5',L:'A3 G3 F3 E3 D3'},
+ tip:'Spela stort och modigt, som en hel orkester. Tummen ligger på E och hoppar över F.'},
+{id:'grotta',name:'Grottan',by:'Nyskriven för Pianoresan, i tv-spelsstil',lvl:1,where:'Fem toner från D – smyg i mörkret',bpm:112,style:'pixel',
+ r:'D4:.5 F4:.5 D4:.5 F4:.5 A4 - | G4:.5 F4:.5 E4:.5 D4:.5 E4 - | D4:.5 F4:.5 D4:.5 F4:.5 A4 - | G4:.5 E4:.5 F4:.5 E4:.5 D4:2 | A4:1.5 G4:.5 F4 E4 | G4:1.5 F4:.5 E4 D4 | D4:.5 F4:.5 D4:.5 F4:.5 A4 - | G4:.5 E4:.5 F4:.5 E4:.5 D4:2',rf:'1 3 1 3 5 4 3 2 1 2 1 3 1 3 5 4 2 3 2 1 5 4 3 2 4 3 2 1 1 3 1 3 5 4 2 3 2 1',
+ l2:'D3:4 | A3:4 | D3:4 | A3:2 D3:2 | F3:4 | G3:2 A3:2 | D3:4 | A3:2 D3:2',lf2:'5 1 5 1 5 3 2 1 5 1 5',
+ l3:'D3 F3 A3 F3 | A3 E3 A3 E3 | D3 F3 A3 F3 | A3 E3 D3:2 | F3 A3 F3 A3 | G3 D3 A3 E3 | D3 F3 A3 F3 | A3 E3 D3:2',lf3:'5 3 1 3 1 4 1 4 5 3 1 3 1 4 5 3 1 3 1 2 5 1 4 5 3 1 3 1 4 5',
+ chords:['Dm','A7','Dm','A7,Dm','F','Gm,A7','Dm','A7,Dm'],cuts:[['Del 1',0,16],['Del 2',16,32]],pos:{R:'D4 E4 F4 G4 A4',L:'A3 G3 F3 E3 D3'},
+ tip:'Smyg fram med korta, tysta toner. I pauserna lyssnar figuren efter monster!'},
+{id:'var',name:'Våren',by:'Antonio Vivaldi, 1725 – ur De fyra årstiderna',lvl:1,where:'Höger hand i C-läge',bpm:112,style:'pop',
+ r:'-:3 C4 | E4 E4 E4 D4:.5 C4:.5 | G4:3 G4:.5 F4:.5 | E4 E4 E4 D4:.5 C4:.5 | G4:3 G4:.5 F4:.5 | E4 F4:.5 G4:.5 F4 E4 | D4:3 C4 | E4 E4 E4 D4:.5 C4:.5 | G4:3 G4:.5 F4:.5 | E4 E4 E4 D4:.5 C4:.5 | G4:3 G4:.5 F4:.5 | E4 F4:.5 G4:.5 F4 E4 | D4:2 C4:2',rf:'1 3 3 3 2 1 5 5 4 3 3 3 2 1 5 5 4 3 4 5 4 3 2 1 3 3 3 2 1 5 5 4 3 3 3 2 1 5 5 4 3 4 5 4 3 2 1',
+ l2:'-:4 | C3:4 | C3:4 | C3:4 | C3:4 | C3:4 | G3:4 | C3:4 | C3:4 | C3:4 | C3:4 | C3:4 | G3:2 C3:2',lf2:'5 5 5 5 5 1 5 5 5 5 5 1 5',
+ l3:'-:4 | C3:2 G3:2 | C3:2 E3:2 | C3:2 G3:2 | C3:2 E3:2 | C3:2 G3:2 | G3:2 D3:2 | C3:2 G3:2 | C3:2 E3:2 | C3:2 G3:2 | C3:2 E3:2 | C3:2 G3:2 | G3:2 C3:2',lf3:'5 1 5 3 5 1 5 3 5 1 1 4 5 1 5 3 5 1 5 3 5 1 1 5',
+ chords:['-','C','C','C','C','C','G','C','C','C','C','C','G7,C'],cuts:[['Del 1',0,27],['Del 2',27,52]],
+ tip:'Låten börjar på slag fyra. Räkna ett, två, tre – och spela!'},
+{id:'largo',name:'Nya världen: Largo',by:'Antonín Dvořák, 1893',lvl:1,where:'Höger hand i C-läge – långsam och vacker',bpm:76,style:'svan',
+ r:'E4:1.5 G4:.5 G4:2 | E4:1.5 D4:.5 C4:2 | D4:1.5 E4:.5 G4:1.5 E4:.5 | D4:4 | E4:1.5 G4:.5 G4:2 | E4:1.5 D4:.5 C4:2 | D4 E4 D4:1.5 C4:.5 | C4:4',rf:'3 5 5 3 2 1 2 3 5 3 2 3 5 5 3 2 1 2 3 2 1 1',
+ l2:'C3:4 | C3:4 | G3:4 | G3:4 | C3:4 | C3:4 | G3:4 | C3:4',lf2:'5 5 1 1 5 5 1 5',
+ l3:'C3:2 G3:2 | C3:2 E3:2 | G3:2 D3:2 | G3:4 | C3:2 G3:2 | C3:2 E3:2 | G3:2 D3:2 | C3:4',lf3:'5 1 5 3 1 4 1 5 1 5 3 1 4 5',
+ chords:['C','C','G','G','C','C','G7','C'],cuts:[['Del 1',0,16],['Del 2',16,32]],
+ tip:'Sjung melodin inuti medan du spelar. Låt varje ton räcka ända fram till nästa.'},
+{id:'morgon',name:'Morgonstämning',by:'Edvard Grieg, 1875',lvl:1,where:'Högerhand nära C-läget – solen går upp',bpm:104,bpb:3,style:'vals',
+ r:'G4 E4 D4 | C4 D4 E4 | G4 E4 D4 | C4 D4:.5 E4:.5 D4:.5 E4:.5 | G4 E4 G4 | A4 E4 A4 | G4 E4 D4 | C4:3',rf:'5 3 2 1 2 3 5 3 2 1 2 3 2 3 >4 2 4 5 2 5 4 >3 2 1',
+ l2:'C3:3 | C3:3 | C3:3 | C3:3 | E3:3 | C3:3 | G3:3 | C3:3',lf2:'5 5 5 5 3 5 1 5',
+ chords:['C','C','C','C','Em','Am','C/G','C'],cuts:[['Del 1',0,12],['Del 2',12,24,{R:'D4 E4 F4 G4 A4'}]],
+ tip:'Tre slag i varje takt. Melodin vandrar ner och upp igen, som solen över fjällen.'},
+{id:'haydn',name:'Överraskningen',by:'Joseph Haydn, 1791',lvl:1,where:'Högerhand från F – vänta på smällen!',bpm:112,style:'tyst',loop:2,
+ r:'F4 F4 A4 A4 | C5 C5 A4:2 | Hb4 Hb4 G4 G4 | E4 E4 C4:2 | F4 F4 A4 A4 | C5 C5 A4:2 | F5 F5 H4 H4 | C5:4',rf:'1 1 3 3 5 5 3 >5 5 3 3 2 2 1 >1 1 3 3 5 5 3 >5 5 1 1 2',
+ chords:['F','F','C7','C7','F','F','G7','C'],cuts:[['Del 1',0,16],['Del 2',16,32]],pos:{R:'F4 G4 A4 Hb4 C5'},
+ tip:'Spela tyst, tyst – och slå till på den allra sista tonen. Haydn ville väcka dem som somnat på konserten!'},
+{id:'koro',name:'Korobejniki',by:'Rysk folkmelodi från 1861 – känd från spelet Tetris',lvl:2,where:'Från D, i tre nivåer med vänsterhand',bpm:132,style:'polka',loop:2,
+ r:'A4 E4:.5 F4:.5 G4 F4:.5 E4:.5 | D4 D4:.5 F4:.5 A4 G4:.5 F4:.5 | E4:1.5 F4:.5 G4 A4 | F4 D4 D4:2 | G4:1.5 Hb4:.5 D5 C5:.5 Hb4:.5 | A4:1.5 F4:.5 A4 G4:.5 F4:.5 | E4 E4:.5 F4:.5 G4 A4 | F4 D4 D4:2',rf:'5 2 3 4 3 2 1 1 3 5 4 3 2 3 4 5 3 1 1 >1 3 5 4 3 2 1 >5 4 3 2 2 3 4 5 3 1 1',
+ l2:'A3:4 | D3:4 | A3:4 | D3:4 | G3:4 | F3:4 | A3:4 | D3:4',lf2:'1 5 1 5 2 3 1 5',
+ l3:'A3 E3 A3 E3 | D3 A3 D3 A3 | A3 E3 A3 E3 | D3 A3 D3:2 | G3 D3 G3 D3 | F3 A3 F3 A3 | A3 E3 A3 E3 | D3 A3 D3:2',lf3:'1 4 1 4 5 1 5 1 1 4 1 4 5 1 5 2 5 2 5 3 1 3 1 1 4 1 4 5 1 5',
+ chords:['A7','Dm','A7','Dm','Gm','F','A7','Dm'],cuts:[['Del 1',0,16],['Del 2',16,32,{R:'G4 A4 Hb4 C5 D5'}]],pos:{R:'D4 E4 F4 G4 A4',L:'A3 G3 F3 E3 D3'},
+ tip:'Tänk lång, kort-kort, lång, kort-kort. När rytmen sitter kan du öka farten – precis som i spelet!'},
+{id:'sjoman',name:'Drunken Sailor',by:'Traditionell sjömanssång från 1800-talet',lvl:2,where:'Högerhand från D – full storm!',bpm:132,style:'polka',
+ r:'A4 A4:.5 A4:.5 A4 A4:.5 A4:.5 | A4 D4 F4 A4 | G4 G4:.5 G4:.5 G4 G4:.5 G4:.5 | G4 C4 E4 G4 | A4 A4:.5 A4:.5 A4 A4:.5 A4:.5 | A4 H4 C5 D5 | C5 A4 G4 E4 | D4:2 D4:2 | A4:2 A4:1.5 A4:.5 | A4 D4 F4 A4 | G4:2 G4:1.5 G4:.5 | G4 C4 E4 G4 | A4:2 A4:1.5 A4:.5 | A4 H4 C5 D5 | C5 A4 G4 E4 | D4:2 D4:2',rf:'5 5 5 5 5 5 5 1 3 5 >5 5 5 5 5 5 5 1 3 5 >2 2 2 2 2 2 2 3 4 5 4 2 1 >2 1 1 >5 5 5 5 1 3 5 >5 5 5 5 1 3 5 >2 2 2 2 3 4 5 4 2 1 >2 1 1',
+ l2:'D3:4 | D3:4 | C3:4 | C3:4 | D3:4 | D3:4 | C3:4 | D3:4 | D3:4 | D3:4 | C3:4 | C3:4 | D3:4 | D3:4 | C3:4 | D3:4',lf2:'4 4 5 5 4 4 5 4 4 4 5 5 4 4 5 4',
+ l3:'D3 F3 D3 F3 | D3 F3 D3 F3 | C3 G3 C3 G3 | C3 G3 C3 G3 | D3 F3 D3 F3 | D3 F3 D3 F3 | C3 G3 C3 G3 | D3 F3 D3:2 | D3 F3 D3 F3 | D3 F3 D3 F3 | C3 G3 C3 G3 | C3 G3 C3 G3 | D3 F3 D3 F3 | D3 F3 D3 F3 | C3 G3 C3 G3 | D3 F3 D3:2',lf3:'4 2 4 2 4 2 4 2 5 1 5 1 5 1 5 1 4 2 4 2 4 2 4 2 5 1 5 1 4 2 4 4 2 4 2 4 2 4 2 5 1 5 1 5 1 5 1 4 2 4 2 4 2 4 2 5 1 5 1 4 2 4',
+ chords:['Dm','Dm','C','C','Dm','Dm','C','Dm','Dm','Dm','C','C','Dm','Dm','C','Dm'],cuts:[['Del 1',0,16],['Del 2',16,32,{R:'G4 A4 H4 C5 D5'}],['Del 3',32,48]],pos:{R:'D4 E4 F4 G4 A4',L:'G3 F3 E3 D3 C3'},
+ tip:'Stampa takten med foten som sjömännen på däck. Hela handen flyttar ett steg ner när melodin går till G.'},
+{id:'fodelse',name:'Happy Birthday',by:'Mildred och Patty Hill, 1893',lvl:2,where:'C-läge med ett stort hopp – spela på nästa kalas!',bpm:104,bpb:3,style:'vals',
+ r:'-:2 C4:.5 C4:.5 | D4 C4 F4 | E4:2 C4:.5 C4:.5 | D4 C4 G4 | F4:2 C4:.5 C4:.5 | C5 A4 F4 | E4 D4 Hb4:.5 Hb4:.5 | A4 F4 G4 | F4:3',rf:'1 1 2 1 4 3 1 1 2 1 5 4 1 1 >5 3 1 >2 1 >4 4 3 1 2 1',
+ chords:['-','F','C7','C7','F','F','B','F,C7','F'],cuts:[['Del 1',0,14],['Del 2',14,27]],
+ tip:'Låten börjar på slag tre. Titta efter det stora hoppet upp till det höga C:et!'},
+{id:'tell',name:'Wilhelm Tell',by:'Gioacchino Rossini, 1829 – galoppen',lvl:2,where:'Högerhand från C – full galopp',bpm:132,style:'polka',
+ r:'-:3 C4:.5 C4:.5 | C4 C4:.5 C4:.5 C4 C4:.5 C4:.5 | F4 G4 A4 C4:.5 C4:.5 | C4 C4:.5 C4:.5 C4 F4:.5 A4:.5 | G4 E4 C4 C4:.5 C4:.5 | C4 C4:.5 C4:.5 C4 C4:.5 C4:.5 | F4 G4 A4 F4:.5 A4:.5 | C5:2 -:.5 Hb4:.5 A4:.5 G4:.5 | F4 A4 F4 -',rf:'1 1 1 1 1 1 1 1 3 4 5 1 1 1 1 1 1 3 5 4 2 1 1 1 1 1 1 1 1 1 3 4 5 >1 3 5 4 3 2 1 3 1',
+ chords:['-','F','F','F','C7','F','F','C7','F'],cuts:[['Del 1',0,19],['Del 2',19,36]],pos:{R:'C4 E4 F4 G4 A4'},
+ tip:'Hör du hästen? Kort-kort-lång, kort-kort-lång. Håll handleden mjuk så att fingret orkar studsa.'},
+{id:'carmen',name:'Toreadorarian',by:'Georges Bizet, 1875 – ur operan Carmen',lvl:2,where:'Högerhand högre upp – stolt som en tjurfäktare',bpm:116,style:'marsch',
+ r:'D5:2 E5:1.5 D5:.5 | H4:2 H4:2 | H4:1.5 A4:.5 H4:1.5 C5:.5 | H4:4 | C5:2 A4:1.5 D5:.5 | H4:4 | G4:2 E4:1.5 A4:.5 | D4:4 | A4:4 | A4 E5 D5 C5 | H4 A4 H4 C5 | H4:4',rf:'4 5 4 2 2 2 1 2 3 2 3 1 4 2 >3 1 4 >1 >1 1 5 4 3 2 1 2 3 2',
+ chords:['G','G','G','G','D7','G','Em,A7','D','D7','D7','G','G'],cuts:[['Del 1',0,16],['Del 2',16,32],['Del 3',32,48]],pos:{R:'A4 H4 C5 D5 E5'},
+ tip:'Lång ton, punkterad ton, kort ton: marschera stolt in på arenan.'},
+{id:'odes',name:'Ödessymfonin',by:'Ludwig van Beethoven, 1808 – förenklad början av symfoni nr 5',lvl:2,where:'Båda händerna – ibland tillsammans, ibland i tur och ordning',bpm:108,style:'episk',
+ r:'-:.5 G4:.5 G4:.5 G4:.5 Eb4:2 | -:.5 F4:.5 F4:.5 F4:.5 D4:2 | -:4 | -:.5 Ab4:.5 Ab4:.5 Ab4:.5 G4:2 | -:.5 Eb5:.5 Eb5:.5 Eb5:.5 C5:2 | -:4 | -:.5 Ab4:.5 Ab4:.5 Ab4:.5 G4:2 | -:.5 F5:.5 F5:.5 F5:.5 D5:2 | -:.5 G4:.5 G4:.5 G4:.5 Eb4:2 | -:.5 C4:.5 C4:.5 C4:.5 C4:2',rf:'5 5 5 3 4 4 4 2 >4 4 4 3 >5 5 5 3 >4 4 4 3 >5 5 5 3 >5 5 5 3 1 1 1 1',
+ l:'-:.5 G3:.5 G3:.5 G3:.5 Eb3:2 | -:.5 F3:.5 F3:.5 F3:.5 D3:2 | -:.5 G3:.5 G3:.5 G3:.5 Eb3:2 | -:4 | -:4 | -:.5 G3:.5 G3:.5 G3:.5 D3:2 | -:4 | -:4 | -:.5 G3:.5 G3:.5 G3:.5 Eb3:2 | -:.5 C3:.5 C3:.5 C3:.5 C3:2',lf:'1 1 1 3 2 2 2 4 1 1 1 3 1 1 1 4 1 1 1 3 5 5 5 5',
+ chords:['Cm','G7','Cm','Cm','Cm','G7','G7','G7','Cm','Cm'],cuts:[['Del 1',0,8],['Del 2',8,40,{R:'D4 F4 G4 Ab4 C5',L:'G3 F3 Eb3 D3 C3'}]],pos:{R:'C4 D4 Eb4 F4 G4',L:'G3 F3 Eb3 D3 C3'},
+ tip:'Tre korta och en lång: ödet knackar på dörren! Känn pausen på ettan innan du slår till.'},
+{id:'kucka',name:'La Cucaracha',by:'Traditionell visa från Mexiko',lvl:2,where:'C-läge med svängig rytm',bpm:116,style:'latin',
+ r:'-:2 -:.5 C4:.5 C4:.5 C4:.5 | F4:1.5 A4 C4:.5 C4:.5 C4:.5 | F4:1.5 A4:2 -:.5 | F4 F4:.5 E4:.5 E4 D4:.5 D4:.5 | C4:2 -:.5 C4:.5 C4:.5 C4:.5 | E4:1.5 G4 C4:.5 C4:.5 C4:.5 | E4:1.5 G4:2 -:.5 | C5 D5:.5 C5:.5 Hb4 A4:.5 G4:.5 | F4:4',rf:'1 1 1 3 5 1 1 1 3 5 >4 4 3 3 2 2 1 1 1 1 3 5 1 1 1 3 5 >4 5 4 3 2 1 >1',
+ chords:['-','F','F','F,C7','C7','C7','C7','C7','F'],cuts:[['Del 1',0,18],['Del 2',18,36,{R:'C4 D4 E4 F4 G4'}]],pos:{R:'C4 E4 F4 G4 A4'},
+ tip:'Visan handlar om en kackerlacka. Tre snabba toner leder fram till varje lång ton.'},
+{id:'canon',name:'Pachelbels kanon',by:'Johann Pachelbel, cirka 1690',lvl:2,where:'Högerhand som vandrar nedåt – fyra ackord som finns i massor av poplåtar',bpm:92,style:'svan',
+ r:'E5:2 D5:2 | C5:2 H4:2 | A4:2 G4:2 | A4:2 H4:2 | C5:2 H4:2 | A4:2 G4:2 | F4:2 E4:2 | F4:2 D4:2 | C4 E4 G4 F4 | E4 C4 E4 D4 | C4 A3 C4 G4 | F4 A4 G4 F4 | C4:4',rf:'5 4 3 2 >3 2 3 4 5 4 3 2 >3 2 3 1 >1 3 5 4 3 1 3 2 >2 1 2 5 >3 5 4 3 >1',
+ chords:['C,G','Am,Em','F,C','F,G','C,G','Am,Em','F,C','F,G','C,G','Am,Em','F,C','F,G','C'],cuts:[['Del 1',0,16],['Del 2',16,32,{R:'F4 G4 A4 H4 C5'}],['Del 3',32,52,{R:'C4 D4 E4 F4 G4'}]],pos:{R:'A4 H4 C5 D5 E5'},
+ tip:'Långa toner som går ner för en trappa. Lyssna hur kompet går runt, runt på samma ackord.'},
+{id:'wish',name:'We Wish You a Merry Christmas',by:'Traditionell julsång från England',lvl:2,where:'Högerhand från D – med Fiss',bpm:138,bpb:3,style:'julvals',
+ r:'-:2 D4 | G4 G4:.5 A4:.5 G4:.5 F#4:.5 | E4 E4 E4 | A4 A4:.5 H4:.5 A4:.5 G4:.5 | F#4 D4 D4 | H4 H4:.5 C5:.5 H4:.5 A4:.5 | G4 E4 D4:.5 D4:.5 | E4 A4 F#4 | G4:2 -',rf:'1 4 4 5 4 3 2 2 2 >4 4 5 4 3 2 1 1 >4 4 5 4 3 2 1 >1 1 2 5 3 4',
+ chords:['-','G','C','A7','D','H7','Em','Am,D7','G'],cuts:[['Del 1',0,14],['Del 2',14,27]],pos:{R:'D4 E4 F#4 G4 A4'},
+ tip:'Samma lilla melodi kommer tre gånger, ett steg högre varje gång. Handen följer med uppåt.'},
+{id:'natt',name:'Eine kleine Nachtmusik',by:'Wolfgang Amadeus Mozart, 1787',lvl:2,where:'Högerhand från D – fråga och svar',bpm:120,style:'marsch',
+ r:'G4 -:.5 D4:.5 G4 -:.5 D4:.5 | G4:.5 D4:.5 G4:.5 H4:.5 D5 - | C5 -:.5 A4:.5 C5 -:.5 A4:.5 | C5:.5 A4:.5 F#4:.5 A4:.5 D4 - | G4 -:.5 D4:.5 G4 -:.5 D4:.5 | G4:.5 D4:.5 G4:.5 H4:.5 D5 - | C5 -:.5 A4:.5 C5 -:.5 A4:.5 | C5:.5 A4:.5 F#4:.5 A4:.5 D4 - | G4:4',rf:'4 1 4 1 4 1 >1 3 5 >5 4 5 4 5 4 2 4 1 4 1 4 1 4 1 >1 3 5 >5 4 5 4 5 4 2 4 1 4',
+ chords:['G','G','D7','D7','G','G','D7','D7','G'],cuts:[['Del 1',0,8],['Del 2',8,16,{R:'D4 F#4 G4 A4 C5'}]],pos:{R:'D4 E4 F#4 G4 A4'},
+ tip:'Första delen ställer en fråga och går uppåt. Andra delen svarar och går nedåt.'},
+{id:'cancan',name:'Cancan',by:'Jacques Offenbach, 1858 – ur Orfeus i underjorden',lvl:3,where:'Högerhand som löper över en hel oktav',bpm:144,style:'polka',loop:2,
+ r:'C4:2 D4:.5 F4:.5 E4:.5 D4:.5 | G4 G4 G4:.5 A4:.5 E4:.5 F4:.5 | D4 D4 D4:.5 F4:.5 E4:.5 D4:.5 | C4:.5 C5:.5 H4:.5 A4:.5 G4:.5 F4:.5 E4:.5 D4:.5 | C4:2 D4:.5 F4:.5 E4:.5 D4:.5 | G4 G4 G4:.5 A4:.5 E4:.5 F4:.5 | D4 D4 D4:.5 F4:.5 E4:.5 D4:.5 | C4:.5 G4:.5 D4:.5 E4:.5 C4 -',rf:'1 2 4 3 2 5 5 >4 5 2 3 1 1 >2 4 3 2 1 >5 4 3 2 1 >3 2 1 2 4 3 2 5 5 >4 5 2 3 1 1 >2 4 3 2 1 5 2 3 1',
+ chords:['C,G7','C','G7','C,G7','C,G7','C','G7','C'],cuts:[['Del 1',0,16],['Del 2',16,32]],
+ tip:'Öva sakta först! I den långa skalan nedåt går långfingret över tummen. Där sitter en ring runt trean.'},
+{id:'toccata',name:'Toccata i d-moll',by:'Johann Sebastian Bach, tidigt 1700-tal – spökslottets orgel, förenklad början',lvl:3,where:'Händerna turas om – och möts till sist',bpm:80,style:'orgel',
+ r:'A4:.5 G4:.5 A4:3 | G4:.5 F4:.5 E4:.5 D4:.5 C#4 D4 | -:4 | -:4 | A4:.5 G4:.5 A4:3 | G4:.5 F4:.5 E4:.5 D4:.5 C#4 D4 | C#4 E4 G4 Hb4 | A4:4',rf:'5 4 5 4 3 2 1 >2 >1 >5 4 5 4 3 2 1 >2 >1 >2 3 4 5 4',
+ l:'-:4 | -:4 | A3:.5 G3:.5 A3:3 | E3:.5 F3:.5 C#3 D3:2 | A3:.5 G3:.5 A3:3 | G3:.5 F3:.5 E3:.5 D3:.5 C#3 D3 | D3:4 | D3:4',lf:'1 2 1 4 3 >5 4 >1 2 1 >1 2 3 4 5 4 4 4',
+ chords:['Dm','Dm','Dm','Dm','Dm','Dm','A7/D','D'],cuts:[['Del 1',0,16],['Del 2',16,32]],pos:{R:'D4 E4 F4 G4 A4',L:'A3 G3 F3 E3 D3'},
+ tip:'Vänta länge på den långa tonen, så att ekot hinner fram i slottet. Sedan rusar tonerna nedåt!'},
+{id:'enter',name:'The Entertainer',by:'Scott Joplin, 1902',lvl:3,where:'Högerhand med ragtime-sväng och svarta tangenter',bpm:120,style:'rag',
+ r:'-:3 D4:.5 D#4:.5 | E4:.5 C5 E4:.5 C5 E4:.5 C5:.5 | -:2 -:.5 C5:.5 D5:.5 D#5:.5 | E5:.5 C5:.5 D5:.5 E5 H4:.5 D5 | C5:3 D4:.5 D#4:.5 | E4:.5 C5 E4:.5 C5 E4:.5 C5:.5 | -:3 A4:.5 G4:.5 | F#4:.5 A4:.5 C5:.5 E5 D5:.5 C5:.5 A4:.5 | D5:3 D4:.5 D#4:.5 | E4:.5 C5 E4:.5 C5 E4:.5 C5:.5 | -:2 -:.5 C5:.5 D5:.5 D#5:.5 | E5:.5 C5:.5 D5:.5 E5 H4:.5 D5 | C5:4',rf:'1 2 >1 5 1 5 1 5 >2 3 4 5 2 3 5 1 3 2 >1 2 >1 5 1 5 1 5 >4 3 2 3 4 5 4 3 1 4 >1 2 >1 5 1 5 1 5 >2 3 4 5 2 3 5 1 3 2',
+ chords:['-','C','F','C,G7','C','C','C','D7','G7','C','F','C,G7','C'],cuts:[['Del 1',0,19],['Del 2',19,35],['Del 3',35,52]],pos:{R:'D4 D#4 E4 F4 G4'},
+ tip:'Ragtime svänger när de långa tonerna hamnar mellan slagen. Klappa rytmen innan du spelar.'},
+{id:'turk',name:'Turkiska marschen',by:'Wolfgang Amadeus Mozart, 1783',lvl:3,where:'Snabba fingrar 4 3 2 3 – på fyra platser',bpm:112,style:'marsch',
+ r:'-:2 E4:.5 D4:.5 C#4:.5 D4:.5 | F4:2 G4:.5 F4:.5 E4:.5 F4:.5 | A4:2 Hb4:.5 A4:.5 G#4:.5 A4:.5 | E5:.5 D5:.5 C#5:.5 D5:.5 E5:.5 D5:.5 C#5:.5 D5:.5 | F5:2 D5 F5 | E5 D5 C5 D5 | E5 D5 C5 D5 | E5 D5 C5 H4 | A4:4',rf:'4 3 2 3 5 >4 3 2 3 5 >4 3 2 3 >4 3 2 3 4 3 2 3 5 3 5 4 3 2 3 4 3 2 3 >5 4 3 2 1',
+ chords:['-','Dm','Dm','Dm','Dm','Am','Am','Am','Am'],cuts:[['Del 1',0,16],['Del 2',16,36,{R:'H4 C5 D5 E5 F5'}]],pos:{R:'H3 C#4 D4 E4 F4'},
+ tip:'Samma lilla snurra fyra gånger: fyra, tre, två, tre. Handen flyttar uppåt mellan varje snurra.'},
+{id:'menuett',name:'Menuett i G',by:'Christian Petzold, 1725 – ur Anna Magdalena Bachs notbok',lvl:3,where:'Högerhand från G – och vänsterhand i nivå 2',bpm:112,bpb:3,style:'vals',
+ r:'D5 G4:.5 A4:.5 H4:.5 C5:.5 | D5 G4 G4 | E5 C5:.5 D5:.5 E5:.5 F#5:.5 | G5 G4 G4 | C5 D5:.5 C5:.5 H4:.5 A4:.5 | H4 C5:.5 H4:.5 A4:.5 G4:.5 | F#4 G4:.5 A4:.5 H4:.5 G4:.5 | A4:3 | D5 G4:.5 A4:.5 H4:.5 C5:.5 | D5 G4 G4 | E5 C5:.5 D5:.5 E5:.5 F#5:.5 | G5 G4 G4 | C5 D5:.5 C5:.5 H4:.5 A4:.5 | H4 C5:.5 H4:.5 A4:.5 G4:.5 | A4 H4:.5 A4:.5 G4:.5 F#4:.5 | G4:3',rf:'5 1 2 3 4 5 1 1 >3 1 2 3 4 5 >1 1 4 5 4 3 2 3 4 3 2 1 >2 >1 2 3 1 2 5 1 2 3 4 5 1 1 >3 1 2 3 4 5 >1 1 4 5 4 3 2 3 4 3 2 1 2 3 2 1 >2 >1',
+ l2:'G3:3 | G3:3 | C3:3 | G3:3 | C3:3 | G3:3 | D3:3 | D3:3 | G3:3 | G3:3 | C3:3 | G3:3 | C3:3 | G3:3 | D3:3 | G3:3',lf2:'1 1 5 1 5 1 4 4 1 1 5 1 5 1 4 1',
+ chords:['G','G','C','G','C','G','D','D7','G','G','C','G','C','G','D7','G'],cuts:[['Del 1',0,24],['Del 2',24,48]],pos:{R:'G4 A4 H4 C5 D5',L:'G3 F3 E3 D3 C3'},
+ tip:'En dans i tre slag. Pekfingret kliver över tummen ner till Fiss, och sedan går tummen tillbaka till G.'},
+{id:'boss',name:'Slutbossen',by:'Nyskriven för Pianoresan, i tv-spelsstil',lvl:3,where:'Från D – i tre nivåer med vänsterhand',bpm:144,style:'pixel',loop:2,
+ r:'D4:.5 D4:.5 A4 G4:.5 F4:.5 E4 | D4:.5 D4:.5 A4 Hb4:.5 A4:.5 G4 | F4:.5 F4:.5 F4:.5 G4:.5 A4 F4 | E4:.5 F4:.5 E4:.5 D4:.5 C#4:2 | D4:.5 D4:.5 A4 G4:.5 F4:.5 E4 | D4:.5 D4:.5 A4 Hb4:.5 A4:.5 G4 | F4:.5 G4:.5 A4:.5 F4:.5 G4 E4 | D4 A4 D4 -',rf:'1 1 5 4 3 2 1 1 4 5 4 3 2 2 2 3 4 2 >4 5 4 3 2 >1 1 5 4 3 2 1 1 4 5 4 3 2 3 4 2 3 1 >1 5 1',
+ l2:'D3:4 | D3:2 G3:2 | F3:4 | A3:4 | D3:4 | D3:2 G3:2 | F3:2 A3:2 | D3:4',lf2:'5 5 2 3 1 5 5 2 3 1 5',
+ l3:'D3:.5 D3:.5 A3 D3:.5 D3:.5 A3 | D3:.5 D3:.5 A3 G3:.5 G3:.5 D3 | F3:.5 F3:.5 A3 F3:.5 F3:.5 A3 | A3:.5 A3:.5 E3 A3:.5 A3:.5 E3 | D3:.5 D3:.5 A3 D3:.5 D3:.5 A3 | D3:.5 D3:.5 A3 G3:.5 G3:.5 D3 | F3:.5 F3:.5 A3 A3:.5 A3:.5 E3 | D3 A3 D3 -',lf3:'5 5 1 5 5 1 5 5 1 2 2 5 3 3 1 3 3 1 1 1 4 1 1 4 5 5 1 5 5 1 5 5 1 2 2 5 3 3 1 1 1 4 5 1 5',
+ chords:['Dm','Dm,Gm','F','A7','Dm','Dm,Gm','F,A7','Dm'],cuts:[['Del 1',0,16],['Del 2',16,32]],pos:{R:'D4 E4 F4 G4 A4',L:'A3 G3 F3 E3 D3'},
+ tip:'Nu är det allvar! Håll pulsen stadig även när det blir spännande – annars vinner bossen.'}
 ];
 const LV=['','Lätt','Lite klurig','Utmaning'];
 function songPiece(g,o={}){
@@ -1519,14 +1636,14 @@ function songPiece(g,o={}){
   if(rs)V.push({h:'R',s:g.r,f:g.rf});
   if(o.duo||o.only==='L')V.push(o.lv===3?{h:'L',s:g.l3,f:g.lf3}:{h:'L',s:g.l2,f:g.lf2});else if(g.l)V.push({h:'L',s:g.l,f:g.lf});
   const p=piece(o.name||g.name,V,'all',{bpb:g.bpb||4,per:g.per,chords:g.chords,style:g.style});
-  p.pos=g.pos||{R:CR,L:CL};
+  p.pos=o.pos||g.pos||{R:CR,L:CL};
   if(o.cut){const off=Math.floor(a/p.bpb)*p.bpb;p.notes=p.notes.filter(n=>n.t>=a&&n.t<b).map(n=>({...n,t:n.t-off}));p.len=Math.ceil((b-off)/p.bpb)*p.bpb;p.chords=g.chords.slice(off/p.bpb);p.clef=['R','L'].every(h=>p.notes.some(n=>n.h===h))?'GF':p.notes[0].h==='L'?'F':'G'}
   if(o.loop&&g.loop){const L=p.len;p.notes=p.notes.concat(...Array.from({length:g.loop-1},(_,k)=>p.notes.map(n=>({...n,t:n.t+L*(k+1)}))));p.len=L*g.loop}
   p.chords=p.chords||g.chords;return p;
 }
 function songStation(g){
   g.duo=!!g.l2;
-  const stages=g.cuts.map((c,i)=>({id:'d'+i,t:c[0],make(){const p=songPiece(g,{cut:[c[1],c[2]],name:g.name+' · '+c[0]});
+  const stages=g.cuts.map((c,i)=>({id:'d'+i,t:c[0],make(){const p=songPiece(g,{cut:[c[1],c[2]],pos:c[3],name:g.name+' · '+c[0]});
     const q=placeRound(p,true,i===0?g.tip:'Nu '+c[0].toLowerCase()+'. Läs noterna och kolla fingersiffrorna.');return q}}));
   if(g.cuts.length>1)stages.push({id:'hela',t:g.duo?'Nivå 1':'Hela',make(){const r=pieceRound(songPiece(g),'Hela låten! Ta den tid du behöver – appen väntar på dig.');r.tol=3;return r}});
   if(g.duo){
@@ -1743,13 +1860,19 @@ $('#goSongs').onclick=()=>{curI=ISL.findIndex(x=>x.st===LATAR);renderIsland();sh
 $('#goEar').onclick=()=>{curI=ISL.findIndex(x=>x.ear);renderIsland();show('island')};
 $('#home').onclick=()=>{leaveStation();renderMap();show('map')};
 $('#islBack').onclick=()=>{renderMap();show('map')};
+let lf='alla';
+const twoH=d=>!!(d.song&&(d.song.duo||d.song.l));
+const LFILT=[['alla','Alla',()=>true],['1',LV[1],d=>d.lvl===1],['2',LV[2],d=>d.lvl===2],['3',LV[3],d=>d.lvl===3],['tva','Två händer',twoH]];
 function renderIsland(){
   const I=ISL[curI];$('#lockNote').hidden=!!I.extra;$('#iname').textContent=I.name;$('#iintro').textContent=I.intro;$('#iBadge').innerHTML=I.ear?ICON.ear:I.extra?ICON.notes:ICON[I.ic];
   const tot=I.st.length*3,sum=I.st.reduce((a,d)=>a+(S.stars[d.id]||0),0);$('#iBar').style.width=sum/tot*100+'%';$('#iCount').textContent=`${sum} av ${tot} stjärnor`;
   const nx=I.extra?-1:I.st.findIndex((d,k)=>stOpen(curI,k)&&!((S.stars[d.id]||0)>0));
-  $('#stations').innerHTML=I.st.map((d,k)=>{const n=S.stars[d.id]||0,u=stOpen(curI,k),cls=n?'done':k===nx?'next':'';
-    return`<button class="stn ${cls}" data-k="${k}" ${u?'':'disabled'}><span class="sn">${!u?ICON.lock:n?ICON.check:I.extra&&!I.ear?ICON.notes:k+1}</span><span class="tx">${k===nx?'<span class="tag">Nästa</span>':''}${d.song?`<span class="lv l${d.lvl}">${LV[d.lvl]}</span>`:''}<b>${d.name}</b><small>${d.desc}</small>${d.song?`<small class="by">${d.by}</small>`:''}</span><span class="stars" aria-label="${n} av 3 stjärnor">${[0,1,2].map(j=>star(j<n)).join('')}</span></button>`}).join('');
+  const F=LFILT.find(f=>f[0]===lf),song=I.st===LATAR;$('#lfilt').hidden=!song;
+  if(song)$('#lfilt').innerHTML=`<div class="seg" role="group" aria-label="Visa låtar">${LFILT.map(([v,t,q])=>`<button data-lf="${v}" aria-pressed="${v===lf}">${t} ${I.st.filter(q).length}</button>`).join('')}</div>`;
+  $('#stations').innerHTML=I.st.map((d,k)=>[d,k]).filter(([d])=>!song||F[2](d)).sort((a,b)=>song?a[0].lvl-b[0].lvl||a[1]-b[1]:0).map(([d,k])=>{const n=S.stars[d.id]||0,u=stOpen(curI,k),cls=n?'done':k===nx?'next':'';
+    return`<button class="stn ${cls}" data-k="${k}" ${u?'':'disabled'}><span class="sn">${!u?ICON.lock:n?ICON.check:I.extra&&!I.ear?ICON.notes:k+1}</span><span class="tx">${k===nx?'<span class="tag">Nästa</span>':''}${d.song?`<span class="lv l${d.lvl}">${LV[d.lvl]}${twoH(d)?' · två händer':''}</span>`:''}<b>${d.name}</b><small>${d.desc}</small>${d.song?`<small class="by">${d.by}</small>`:''}</span><span class="stars" aria-label="${n} av 3 stjärnor">${[0,1,2].map(j=>star(j<n)).join('')}</span></button>`}).join('');
 }
+$('#lfilt').addEventListener('click',e=>{const b=e.target.closest('[data-lf]');if(b){lf=b.dataset.lf;renderIsland()}});
 $('#stations').addEventListener('click',e=>{const b=e.target.closest('.stn');if(b&&!b.disabled)startStation(+b.dataset.k)});
 
 /* ---------- hållning ---------- */
